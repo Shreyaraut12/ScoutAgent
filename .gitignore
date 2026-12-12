@@ -1,0 +1,34 @@
+# ─── Secrets — NEVER commit ───────────────────────────────
+.env
+.env.*
+!.env.example
+*.key
+secrets.*
+
+# Private PDF documents
+*.[pP][dD][fF]
+
+# ─── Python ───────────────────────────────────────────────
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# ─── Virtual environments ─────────────────────────────────
+.venv/
+venv/
+env/
+
+# ─── Spike / scratch / cache outputs ──────────────────────
+spikes/_out/
+.cache/
+*.log
+
+# ─── Editor / OS / local tooling ──────────────────────────
+.vscode/
+.idea/
+.claude/
+.DS_Store
+Thumbs.db
