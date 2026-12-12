@@ -27,6 +27,7 @@ def _int_env(name: str, default: int) -> int:
 class Config:
     # ── budgets (retries count against these) ──
     max_api_calls: int = 8          # hard cap on live Adzuna calls per run
+    max_total_api_calls: int = 20   # live Adzuna calls across ALL runs (test quota is 25)
     max_llm_calls: int = 12         # hard cap on LLM invocations per run
     # ── search sizing ──
     enough_postings: int = 50       # target; at/above this we stop fetching
@@ -45,6 +46,7 @@ class Config:
     def from_env(cls) -> "Config":
         return cls(
             max_api_calls=_int_env("SCOUT_MAX_API_CALLS", 8),
+            max_total_api_calls=_int_env("SCOUT_MAX_TOTAL_API_CALLS", 20),
             max_llm_calls=_int_env("SCOUT_MAX_LLM_CALLS", 12),
             enough_postings=_int_env("SCOUT_ENOUGH", 50),
             floor_postings=_int_env("SCOUT_FLOOR", 25),

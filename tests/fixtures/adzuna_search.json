@@ -1,0 +1,34 @@
+{
+  "count": 137,
+  "mean": 900000,
+  "results": [
+    {
+      "id": "1001",
+      "title": "Data Analyst",
+      "company": {"display_name": "Example Analytics"},
+      "location": {"display_name": "Bangalore, Karnataka", "area": ["India", "Karnataka", "Bangalore"]},
+      "description": "SQL, Python and dashboards. Contact details removed.",
+      "salary_min": 800000,
+      "salary_max": 1000000,
+      "salary_is_predicted": "0",
+      "created": "2026-11-06T08:53:55Z",
+      "redirect_url": "https://www.adzuna.in/details/1001?utm_medium=api&utm_source=TEST_APP_ID",
+      "adref": "fake-tracking-token",
+      "category": {"tag": "it-jobs", "label": "IT Jobs"},
+      "contract_time": "full_time"
+    },
+    {
+      "id": "1002",
+      "title": "Senior Data Analyst",
+      "company": {"display_name": "Sample Corp"},
+      "location": {"display_name": "Bangalore, Karnataka"},
+      "description": "Excel and Power BI.",
+      "created": "2026-11-05T10:00:00Z",
+      "redirect_url": "https://www.adzuna.in/land/ad/1002?se=abc&utm_source=TEST_APP_ID&v=xyz"
+    },
+    {
+      "title": "Listing without an id",
+      "description": "Cannot be deduplicated or cited as evidence."
+    }
+  ]
+}
