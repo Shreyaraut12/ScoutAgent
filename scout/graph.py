@@ -36,13 +36,9 @@ _CHECKPOINTED = (
 
 
 def route_clarify(state: ScoutState) -> str:
-    return "clarify" if state["needs_clarification"] else "plan_search"
-
-
-def route_revalidated(state: ScoutState) -> str:
     if state.get("unresolved"):
         return "stop_gracefully"
-    return route_clarify(state)
+    return "clarify" if state["needs_clarification"] else "plan_search"
 
 
 def route_enough(state: ScoutState, settings: Config) -> str:
@@ -65,10 +61,11 @@ def build_graph(config: Optional[Config] = None, **dependencies):
         builder.add_node(name, partial(node, deps=deps))
 
     builder.add_edge(START, "intake")
-    builder.add_conditional_edges("intake", route_clarify, ["clarify", "plan_search"])
+    builder.add_conditional_edges(
+        "intake", route_clarify, ["clarify", "plan_search", "stop_gracefully"])
     builder.add_edge("clarify", "revalidate")
     builder.add_conditional_edges(
-        "revalidate", route_revalidated, ["clarify", "plan_search", "stop_gracefully"]
+        "revalidate", route_clarify, ["clarify", "plan_search", "stop_gracefully"]
     )
     builder.add_edge("plan_search", "fetch_postings")
     builder.add_conditional_edges(

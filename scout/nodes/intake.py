@@ -94,6 +94,7 @@ def accept(parsed: ParsedRequest, texts: list[str]) -> tuple[RoleQuery, list[str
     if location and not mentions_place(user_text, location):
         location = None
     several: list[str] = []
+    pointed = bool(location)
     if location:
         location, several = resolve_location(texts, location, role or "")
     if not location:
@@ -115,6 +116,10 @@ def accept(parsed: ParsedRequest, texts: list[str]) -> tuple[RoleQuery, list[str
             f"You mentioned {' and '.join(several)}. Which single market should this search cover? "
             "(Run a separate search for the others.)"
         )
+    elif not location and pointed:
+        questions.append(
+            "I could not tell the exact location from your wording. Which exact location should "
+            "the search cover? (for example 'Austin, Texas')")
     elif not location:
         questions.append("Which city, region or country should the search cover?")
     elif not country:
@@ -138,5 +143,7 @@ def intake(state: ScoutState, deps: Deps) -> dict:
     query, questions = accept(parsed or ParsedRequest(), [request])
     return {
         "parsed": query, "questions": questions, "needs_clarification": bool(questions),
+        # with no calls left an answer could not be read, so do not ask
+        "unresolved": bool(questions) and used >= deps.config.max_llm_calls,
         "llm_calls_made": used, "run_notes": notes,
     }

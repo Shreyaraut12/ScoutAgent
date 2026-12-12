@@ -45,7 +45,8 @@ def revalidate(state: ScoutState, deps: Deps) -> dict:
     query, questions = accept(ParsedRequest(**known), texts)
 
     exhausted = state.get("clarify_rounds", 0) > deps.config.max_clarify_rounds
-    unresolved = exhausted and bool(query.missing_essentials())
+    spent = used >= deps.config.max_llm_calls and bool(questions)
+    unresolved = spent or (exhausted and bool(query.missing_essentials()))
     if exhausted and not unresolved:
         if query.role and role_is_broad(query.role):
             notes.append(f"The role '{query.role}' is still broad; results may mix different jobs.")

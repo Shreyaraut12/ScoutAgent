@@ -27,7 +27,8 @@ _NOT_PLACES = set(
     "a an the our office remote hybrid onsite person urgent urgently asap immediately full part "
     "time contract permanent senior junior experience years salary team surrounding area areas "
     "nearby also hire hiring need we looking role job jobs both either only fresher freshers last "
-    "past days weeks months sql python excel engineer analyst developer manager".split()
+    "past days weeks months sql python excel engineer analyst developer manager just only city "
+    "search required preferred skills skill knowledge immediate joiner start budget".split()
 )
 _COUNTRIES = set(
     "australia austria belgium brazil canada switzerland germany spain france uk india italy "
@@ -70,6 +71,47 @@ def _place_like(segment: str, role_words: set[str]) -> bool:
     return not ({w.lower() for w in words} & _NOT_PLACES) and not (_words(segment) & role_words)
 
 
+def _canonical(text: str) -> str:
+    """Lower-case words with place aliases and upper-case state codes expanded."""
+    words = []
+    for word in re.findall(r"[^\W_]+", text):
+        if word.isupper() and word.lower() in _US_STATES and len(word) == 2:
+            words.append(_US_STATES[word.lower()])
+        else:
+            words.append(_PLACE_ALIASES.get(word.lower(), word.lower()))
+    return " ".join(words)
+
+
+def _bare_place(text: str, part: str) -> Optional[str]:
+    """An answer that is nothing but a place is taken exactly as given."""
+    pieces = [p.strip(" .") for p in text.split(",")]
+    plain = all(
+        p and len(p.split()) <= 3 and not re.search(r"\d|/|&|\b(or|and|in|not)\b", p, re.I)
+        and not ({w.lower() for w in p.split()} & _NOT_PLACES)
+        for p in pieces
+    )
+    if plain and re.search(rf"\b{re.escape(_canonical(part))}\b", _canonical(text)):
+        return ", ".join(pieces)
+    return None
+
+
+def _qualified(segment: str, part: str, role_words: set[str], lowered: bool) -> bool:
+    """True if an unexplained word sits right next to the place ("South Bangalore")."""
+    words = re.findall(r"[^\W_]+", segment)
+    target = _canonical(part).split()
+    canon = [_canonical(w) for w in words]
+    for i in range(len(canon) - len(target) + 1):
+        if canon[i:i + len(target)] == target:
+            for j in (i - 1, i + len(target)):
+                if 0 <= j < len(words):
+                    word = words[j]
+                    if (not word.isdigit() and word.lower() not in _NOT_PLACES
+                            and not (_words(word) & role_words)
+                            and (lowered or word[0].isupper())):
+                        return True
+    return False
+
+
 def _segments(text: str) -> tuple[list[str], list[set[str]]]:
     """Non-empty segments and, between each pair, the separators that joined them."""
     pieces = _SPLIT.split(text)
@@ -102,11 +144,13 @@ def _analyse(text: str, part: str, role_words: set[str]):
             break
     if anchor is None:
         for i, segment in enumerate(segments):
-            if re.search(rf"\b{re.escape(part.strip())}\b", segment, re.IGNORECASE):
+            if re.search(rf"\b{re.escape(_canonical(part))}\b", _canonical(segment)):
                 anchor, exact = i, False
                 break
     if anchor is None:
         return None
+    if not exact and _qualified(segments[anchor], part, role_words, lowered):
+        return None, []
 
     low = high = anchor
     # in normally-cased text a place starts with a capital ("fintech, Bangalore" is not one)
@@ -115,6 +159,14 @@ def _analyse(text: str, part: str, role_words: set[str]):
         low -= 1
     while high + 1 < len(segments) and links[high] == {","} and _kind(segments[high + 1]):
         high += 1
+    introduced = low > 0 and bool(links[low - 1] & {"in", "near", "around", "at"})
+    if low < anchor and not introduced and not all(_kind(s) for s in segments[low:anchor]):
+        return None, []  # "Fintech, Bangalore": is the first part a place or not?
+    if (high + 1 < len(segments) and links[high] == {","}
+            and _place_like(segments[high + 1], role_words)
+            and (lowered or segments[high + 1][0].isupper())):
+        return None, []  # "Bangalore, Whitefield": not a known broader region
+
     chain = segments[low:high + 1]
     if not exact:
         chain[0] = part.strip()
@@ -126,7 +178,8 @@ def _analyse(text: str, part: str, role_words: set[str]):
     for neighbour, link in ((low - 1, low - 1), (high + 1, high)):
         if 0 <= neighbour < len(segments) and links[link] & _ALTERNATIVE:
             candidate = segments[neighbour]
-            proper = lowered or candidate[0].isupper()
+            proper = (lowered or candidate[0].isupper()
+                      or ("or" in links[link] and len(candidate.split()) == 1))
             if _place_like(candidate, role_words) and (proper or _kind(candidate)):
                 others.append(candidate)
     for kind in ("city", "state", "country"):
@@ -149,11 +202,16 @@ def resolve_location(
     role_words = _words(role or "")
     parts = [p.strip() for p in re.split(r",|/|&|\bor\b|\band\b", location, flags=re.I) if p.strip()]
     joined = re.search(r"/|&|\bor\b|\band\b", location, re.IGNORECASE)
-    for text in texts:
+    texts = list(texts)
+    for index, text in enumerate(texts):
+        if index < len(texts) - 1 and len(parts) == 1:  # an answer, not the request
+            answered = _bare_place(text, parts[0])
+            if answered:
+                return answered, []
         if joined and all(re.search(rf"\b{re.escape(p)}\b", text, re.I) for p in parts):
             return None, parts
         for part in parts:
             found = _analyse(text, part, role_words)
             if found is not None:
                 return found
-    return location, []
+    return None, []  # the model's place is not recognisably in the user's words

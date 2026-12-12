@@ -76,13 +76,18 @@ def _closing_notes(analysis: Analysis) -> list[str]:
     return notes
 
 
+SUPPLY_UNKNOWN = "Candidate supply is unknown (not measured)."
+
+
 def _summary(state: ScoutState, analysis: Analysis, label: str) -> str:
     query, days = state["parsed"], state.get("date_window")
     recent = f", posted within the last {days} days" if days else ""
     pay = next((i.text for i in analysis.insights if i.text.startswith("Median disclosed")),
                "Salary is not available.")
-    return (f"{analysis.unique_postings_analysed} unique postings matched '{query.role}' in "
-            f"{query.location}{recent}. {pay} Demand-side hiring outlook: {label}.")
+    total, read = analysis.unique_postings_analysed, analysis.skills_analysed
+    gap = "" if read >= total else f" Skills were analysed for only {read} of {total} postings."
+    return (f"{total} unique postings matched '{query.role}' in {query.location}{recent}. {pay} "
+            f"Demand-side hiring outlook: {label}. {SUPPLY_UNKNOWN}{gap}")
 
 
 def write_brief(state: ScoutState, deps: Deps) -> dict:
@@ -94,7 +99,7 @@ def write_brief(state: ScoutState, deps: Deps) -> dict:
 
     if not analysis.unique_postings_analysed:
         summary = (f"No relevant postings were available for '{query.role}' in {query.location}, "
-                   "so salary, skills and hiring outlook are not available.")
+                   f"so salary, skills and hiring outlook are not available. {SUPPLY_UNKNOWN}")
     else:
         summary = _summary(state, analysis, label)
         needed = max(2, MIN_SKILL_SHARE * analysis.unique_postings_analysed)
@@ -127,8 +132,13 @@ def stop_gracefully(state: ScoutState, deps: Deps) -> dict:
     query = state["parsed"]
     missing = ", ".join(query.missing_essentials())
     notes = state.get("run_notes", []) + ["No search was run."]
+    if state.get("llm_calls_made", 0) >= deps.config.max_llm_calls:
+        why = (f"the language-model call budget of {deps.config.max_llm_calls} was used up before "
+               f"the request was understood (still missing {missing})")
+    else:
+        why = f"still missing {missing}"
     brief = MarketBrief(
-        summary=f"Insufficient information to search: still missing {missing}. Nothing was assumed.",
+        summary=f"Insufficient information to search: {why}. Nothing was assumed. {SUPPLY_UNKNOWN}",
         insights=[],
         recommendations=Recommendation(job_title=query.role or "not available"),
         hiring_outlook=HiringOutlook(

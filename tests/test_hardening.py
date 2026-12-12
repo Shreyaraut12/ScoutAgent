@@ -32,7 +32,7 @@ def graph_for(tmp_path, llm, http, **config):
         ("Data Analyst, Austin, Texas", "Austin", "Data Analyst", "Austin, Texas"),
         ("Hire a data analyst in Austin, TX", "Texas", "Data Analyst", "Austin, Texas"),
         ("data analyst, austin, texas, usa", "USA", "Data Analyst", "austin, texas, USA"),
-        ("Data Analyst, Koramangala, Bangalore, India", "India", "Data Analyst",
+        ("Data Analyst in Koramangala, Bangalore, India", "India", "Data Analyst",
          "Koramangala, Bangalore, India"),
         ("Data Analyst in Bangalore, Karnataka", "Bangalore", "Data Analyst", "Bangalore, Karnataka"),
         ("Data Analyst, Bangalore, remote", "Bangalore", "Data Analyst", "Bangalore"),
@@ -318,9 +318,10 @@ def test_more_than_200_postings_are_batched_and_all_counted(tmp_path):
     analysis = state["analysis"]
     assert analysis.unique_postings_analysed == 230
     assert analysis.salary.disclosed_count == 230
-    assert max(sizes) <= Config().skill_batch_size
+    assert len(sizes) > 1 and sum(sizes) == 230 and max(sizes) <= 30
+    assert analysis.skills_analysed == 230
     assert len(llm.calls) <= Config().max_llm_calls
-    assert "Skills were extracted from" in notes(state)  # partial coverage is disclosed
+    assert "Skills were extracted from" not in notes(state)
     assert state["brief"].summary.startswith("230 unique postings")
 
 

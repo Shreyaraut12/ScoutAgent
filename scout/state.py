@@ -158,6 +158,7 @@ class HiringOutlook(BaseModel):
 
 
 class Analysis(BaseModel):
+    skills_analysed: int = 0             # postings skills were read from
     unique_postings_analysed: int = 0
     query_match_counts: dict[str, int] = Field(default_factory=dict)  # per-query matches, NOT market size
     top_employers: list[LabeledCount] = Field(default_factory=list)
