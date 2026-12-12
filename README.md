@@ -40,14 +40,19 @@ If the request is incomplete or ambiguous, the CLI asks and waits for your answe
 | `--answer TEXT` | Supply a clarification answer in advance (repeatable) |
 | `--thread-id ID` | Name the run; also names its output folder |
 | `--out DIR` | Output directory (default `reports/`) |
-| `--cached-only` | Never call Adzuna; use only responses already cached on this machine |
+| `--cached-only` | Never call Adzuna; replay responses cached on this machine, of any age |
+| `--overwrite` | Replace an existing report with the same thread ID |
+
+`--cached-only` stops Adzuna calls only: the language model is still called live, so a Groq key and
+quota are needed.
 
 Each run writes `brief.md`, `brief.json` and `evidence.json` to `reports/<thread-id>/`. A brief has
 exactly five sections: **Summary, Insights, Recommendations, Hiring outlook, Run notes.** Country
 support is whatever Adzuna covers (India, US, UK and others).
 
 The cache lives in `.cache/adzuna/` and is not committed, so a fresh clone needs live Adzuna calls
-for its first run. Two complete recorded runs are in [`samples/`](samples/).
+for its first run. Outside `--cached-only`, a cached search older than 24 hours is fetched again.
+Every brief states when its job data was retrieved. Two recorded runs are in [`samples/`](samples/).
 
 ## Architecture
 
@@ -75,7 +80,8 @@ flowchart TD
 | `scout/llm.py` | The only place a model is chosen: `openai/gpt-oss-120b`, fallback `openai/gpt-oss-20b` |
 | `scout/state.py`, `scout/config.py` | Typed state and every budget and threshold |
 
-The model calls the search tool in one node and returns structured output in others; the two are
+This is a deterministic workflow with constrained model tool selection: the graph decides whether to
+search or broaden, and the model chooses among approved titles. The model calls the search tool in one node and returns structured output in others; the two are
 never combined. Python checks each tool call and replaces any title, place or country the user did
 not approve.
 
@@ -87,6 +93,8 @@ using `MemorySaver`. It asks when:
 - the role or location is missing;
 - the role is too broad (for example *"Engineer"*);
 - several markets are named (*"Bangalore or Pune"*);
+- the country cannot be confirmed from the place, or contradicts it;
+- date wording cannot be turned into a range (*"since December"*);
 - the location cannot be read with confidence (*"South Bangalore"*, *"Fintech, Bangalore"*).
 
 It never picks a default country or widens the area. After the clarification limit it either stops
@@ -94,17 +102,25 @@ and says what is missing, or searches a broad role and says so.
 
 ## Key design decisions
 
-- **Location comes from the user's words.** Narrower parts (*"Austin, Texas"*) are kept.
+- **Role and location come from the user's words.** The model may not change the occupation or pick
+  a country the place does not support. Narrower parts (*"Austin, Texas"*) are kept.
+- **Relevance:** a title must name the role as a phrase (*"Data Analyst"* or *"Analyst - Data"*), so
+  *"Analyst - Data Engineer"* is excluded.
 - **Dates:** postings from the last 30 days by default, widened to 90 and then 180 within at most two
-  broadening retries. A range you state is never widened. Undated postings are excluded.
+  broadening retries. A range you state is never widened, and the latest statement wins. Undated,
+  future-dated or older postings are excluded, to the second.
 - **Salary:** employer-disclosed figures only, never predicted ones, with the disclosure rate shown.
+  If one employer supplies half of them, or two supply three quarters, the brief says so and lowers
+  confidence.
 - **Skills** must appear in the posting text and are counted once per posting. Large result sets are
   read in batches and merged.
-- **Outlook** is a demand-side heuristic. Candidate supply is not measured, and each brief says so.
+- **Evidence:** `evidence.json` lists the postings behind each skill and each insight.
+- **Outlook** is a demand-side heuristic based on the first search, unaffected by later broadening. Candidate supply is not measured, and each brief says so.
 - **Summary:** Python writes every quantitative sentence. A model interpretation is optional,
   filtered and labelled *not verified*.
 - **Budgets:** per-run and lifetime caps on Adzuna calls, a per-run cap on model calls (retries
-  included). Running out produces a brief that states what is missing.
+  included), reserved under a file lock so concurrent runs cannot overspend. Running out produces a
+  brief that states what is missing.
 - **Privacy:** tracking parameters that carry the app ID are removed before caching.
 
 The full design and decision record is in [`docs/DESIGN.md`](docs/DESIGN.md). Budgets and thresholds
@@ -117,8 +133,9 @@ can be overridden with the `SCOUT_*` environment variables listed in `scout/conf
 ```
 
 The tests need no keys or network: the model and HTTP layer are faked. They cover both routing
-decisions, pause and resume, location and date rules, budgets, missing data, API and model
-failures, and more than 200 postings.
+decisions, pause and resume, role, location and date rules, budgets, concurrency, hostile input,
+missing data, API and model failures, more than 200 postings, and an audit that recomputes the
+figures in both samples from their evidence.
 
 ## Limitations
 
@@ -128,8 +145,14 @@ failures, and more than 200 postings.
   results, not market size.
 - **No gazetteer.** Location reading is rule-based. It asks when unsure, which can mean an extra
   question, and it can still misread unusual phrasing. *"Delhi NCR"* matches no postings.
-- **Free-tier rate limits.** Groq allows 8,000 tokens per minute, so a run takes about a minute and
-  back-to-back runs may read skills from only part of the postings (the brief says so).
+- **Free-tier rate limits.** Groq allows 8,000 tokens per minute and 200,000 per day for the primary
+  model. Near either limit, skills may be read from only part of the postings, or none (the brief says
+  so). The fallback model often fails to return structured output.
+- **Strict relevance** also drops some near-synonyms (*"Data Operation Analyst"*, *"Data Science
+  Analyst"*). Adjacent levels such as *"Data Analyst Intern"* are kept.
+- **Seniority** is not used to filter; a senior request is answered from all levels, and says so.
+- **Skills** show that a term appears in a posting, not that the employer requires it.
+- **Countries** are confirmed from a short built-in list; an unlisted town means one extra question.
 - **More than 200 postings** is verified with a faked model only; default settings fetch at most 150.
 - **Country-wide searches** have not been tested against the live API.
 - **A paused run is not saved to disk;** it cannot be resumed after the program exits.

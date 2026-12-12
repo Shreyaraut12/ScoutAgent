@@ -1,6 +1,6 @@
 # PROGRESS — development handover
 
-_Last updated: after final verification: core frozen (committed locally, not pushed). Next: write-up + demo. Keep current after each major module._
+_Last updated: after the independent review remediation; backend development stopped (committed locally, not pushed). Next: write-up + demo. Keep current after each major module._
 
 ## Current status
 Feasibility done; data/config/LLM foundation, Adzuna tool, analysis, nodes and graph built and tested. The graph runs end to end; the CLI works end to end.
@@ -16,8 +16,8 @@ Feasibility done; data/config/LLM foundation, Adzuna tool, analysis, nodes and g
 - **Module 6 — `scout/graph.py`** — typed StateGraph, conditional edges, `interrupt()`/`Command(resume=)`, `MemorySaver`; `start` / `resume` / `pending_questions` / `new_thread_id`.
 - **CLI — `scout/cli.py`** (Module 7 in DESIGN §9 order) — pause/resume on one thread; writes `reports/<thread>/brief.json`, `brief.md`, `evidence.json` (gitignored); `--cached-only`, `--answer`.
 - **Hardening** — exact/multiple locations (`analysis/geography.py`), posting-date range and date broadening (`analysis/dates.py`), Python-written summary, stricter skills, retry before fallback.
-- **Tests: 240 passing** (`pytest tests/ -q`), all offline (scripted LLM, fake HTTP).
-- **CLI demo (real Groq, real Adzuna data, 2026-12-12):** clear: 50 postings ≤30 days old, 6 disclose pay, 9 LLM calls. Ambiguous: 2 pauses, 44 postings, 14 LLM calls. Reports in `reports/` (gitignored), recomputed from `evidence.json` and matching.
+- **Tests: 347 passing** (`pytest tests/ -q`), all offline (scripted LLM, fake HTTP).
+- **Samples** — `samples/` holds two recorded runs (cached Adzuna data retrieved 2026-12-12, live Groq); each README states its provenance. `tests/test_samples.py` recomputes their figures.
 
 ## Approved architecture (see docs/DESIGN.md for full ADRs)
 Single LangGraph `StateGraph`; deterministic graph + LLM-in-nodes; Python owns all math; HITL via
@@ -25,13 +25,11 @@ Single LangGraph `StateGraph`; deterministic graph + LLM-in-nodes; Python owns a
 per-metric confidence; demand-side-only outlook; CLI-first (UI/deploy gated, last).
 
 ## Remaining tasks (priority order)
-1. Save the 2 sample runs in `samples/` (decide on a live "Software Engineer, Texas" call first).
-2. Edge-case hardening (>200 batch, niche role, country-wide search).
-3. README + 1-page write-up (from DESIGN) + demo recording.
-4. (Gated, not started) Streamlit pause UI → deploy.
+1. 1-page write-up (from DESIGN) + demo recording.
+2. (Gated, not started) Streamlit pause UI → deploy.
 
 ## Known limitations / open issues
-- Adzuna account PENDING ACTIVATION; only 25 test calls total.
+- Adzuna works; 25 test calls in total.
 - Groq lists no llama-3.3; using `openai/gpt-oss-120b` (must stay pinned via `GROQ_MODEL`; models can be renamed).
 - Structured-output verified for compatibility, not reliability-at-scale (handled by fallback + retries).
 - Salary assumed annual/local currency (verified from sample data; documented).
@@ -49,27 +47,39 @@ Cached (free) with the 30-day filter: `data analyst`/`Bangalore`/`in` and `engin
 - Descriptions are Adzuna snippets (truncated), so skill counts will be a lower bound.
 - `utm_*` params are stripped from `redirect_url` (they carry the app id). Old `spikes/_out/` files still contain it: keep them uncommitted.
 
-## Final verification (done)
-- Batching: all of 230 postings read and merged (faked model).
-- Budget exhaustion: stops or reports with the gap stated; never asks what it cannot process.
-- Unclear locations are asked about; every Summary says candidate supply is unknown.
-- `README.md`, `samples/` (2 genuine runs), fresh install from `requirements.txt` (240 passing).
+## Independent review remediation (done)
+| Finding | Status | Note |
+|---|---|---|
+| M1 relevance | Fixed | phrase matching; strict on near-synonyms |
+| M2 country | Fixed | short built-in place list; unknown places are asked |
+| M3 invented role | Fixed | every role word must come from the user |
+| M4 date boundaries | Fixed | exact, timezone-aware |
+| M5 date wording | Fixed | unsupported wording is asked; latest wins |
+| M6 outlook baseline | Fixed | stored explicitly |
+| M7 skill evidence | Fixed | `skill_evidence`, `processed_posting_ids` exported |
+| M8 concentration | Mitigated | disclosed and confidence lowered; sample unchanged |
+| M9 cache freshness | Fixed | old legacy entries take the file time |
+| M10 quota race | Fixed | file lock, tested with 6 processes |
+| m1 unused target | Deferred | floor documented as the stop rule (ADR-25) |
+| m2, m4, m5 | Fixed | |
+| m3 seniority | Mitigated | disclosed; not filtered |
+| m6 stale progress doc | Fixed | |
+| m7, m8 hostile data | Fixed | escaped Markdown, http(s) links, bad rows skipped |
+| m9 overwrite | Fixed | `--overwrite` required |
+
+Also deferred: skill = textual occurrence, not proven requirement; residual prompt-injection risk in
+extraction; a 429 asking for a long wait is still retried after 30 s (wastes a call); no live
+Adzuna call since these changes (client covered by fake HTTP only); `--help` needs `GROQ_API_KEY`;
+"Delhi NCR" matches nothing; a paused run is lost when the program exits.
 
 ## Behaviour to include in the write-up
-- Intake discards any role or location the user did not type; unsure readings are asked about.
+- Role and location come from the user's words; unsure readings are asked about.
 - Clarification: at most 2 asks, then an honest stop or a search with a note (broad role).
 - Tool calls outside the approved title/location/country are replaced with the approved values.
 - Broadening (max 2): another title or next page, then a wider date range (30 → 90 → 180 days).
 - Summary numbers are Python's. The model's interpretation is optional, labelled, and often absent.
-- LLM budget 16 per run; SDK retries off; Groq free tier is 8,000 tokens/minute.
-
-## Known quality gaps
-- Skill counts are very low (~500-character snippets).
-- Back-to-back runs can hit the token limit and read only part of the postings (disclosed).
-- Location parsing has no gazetteer; "Delhi NCR" matches nothing; "Trinidad and Tobago" reads as two.
-- Over 200 postings and country-wide searches are untested against live services.
-- `--help` needs `GROQ_API_KEY` set. A paused run cannot be resumed after the program exits.
-- `spikes/_out/` (gitignored, contains the app ID) is still on disk and can be deleted.
+- LLM budget 16 per run; Groq free tier: 8,000 tokens/minute and 200,000/day on the primary model.
 
 ## Exact next task
-One-page write-up and demo recording. Streamlit is optional and not started.
+First, when the primary model's daily quota has reset: regenerate `samples/ambiguous-engineer-texas` (skills read for only 15 of 44 postings, on the fallback model). Then:
+User reviews the remediation. Then the one-page write-up and demo recording. Streamlit is not started.

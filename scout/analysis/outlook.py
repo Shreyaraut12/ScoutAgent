@@ -1,8 +1,8 @@
 """
 Hiring outlook: a limited demand-side heuristic (ADR-9).
 
-Score: competing demand (matches for the first, un-broadened query) gives 0-2
-points, fresh postings add 1. 0-1 Favourable, 2 Competitive, 3 Hard to fill.
+Score: competing demand (matches for the first, un-broadened query, recorded as
+the baseline) gives 0-2 points, fresh postings add 1. 0-1 Favourable, 2 Competitive, 3 Hard to fill.
 Candidate supply is never measured, so confidence is capped at Medium.
 """
 
@@ -14,7 +14,7 @@ from scout.state import Analysis, Confidence, HiringOutlook, Outlook
 
 
 def outlook(analysis: Analysis, config: Config) -> HiringOutlook:
-    query, matches = next(iter(analysis.query_match_counts.items()), (None, None))
+    query, matches = analysis.baseline_query, analysis.baseline_matches
     n = analysis.unique_postings_analysed
     if not n or matches is None:
         return HiringOutlook(label=None, reason="Hiring outlook not available: no evidence to assess.")

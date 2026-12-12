@@ -11,6 +11,7 @@ No business logic here — only *what valid data looks like*.
 
 from __future__ import annotations
 
+import math
 from enum import Enum
 from typing import Optional, TypedDict
 
@@ -90,7 +91,10 @@ class Posting(BaseModel):
                 cur = cur.get(k)
             return cur
 
-        smin, smax = raw.get("salary_min"), raw.get("salary_max")
+        def finite(value):
+            return None if isinstance(value, float) and not math.isfinite(value) else value
+
+        smin, smax = finite(raw.get("salary_min")), finite(raw.get("salary_max"))
         flag = raw.get("salary_is_predicted")
         # Conservative handling: only an explicit "0" counts as employer-disclosed.
         # A missing/unexpected flag on a salaried posting is treated as PREDICTED,
@@ -134,6 +138,10 @@ class SalaryStats(BaseModel):
     p75: Optional[float] = None
     predicted_excluded: int = 0           # predicted OR unknown-source
     single_bound_count: int = 0           # used values with only one stated bound
+    employer_count: int = 0               # distinct employers behind the used values
+    top_employer: Optional[str] = None
+    top_employer_count: int = 0
+    concentrated: bool = False            # one or two employers dominate
 
 
 class Insight(BaseModel):
@@ -165,6 +173,10 @@ class Analysis(BaseModel):
     recency_days_median: Optional[float] = None
     salary: Optional[SalaryStats] = None
     skills: list[LabeledCount] = Field(default_factory=list)
+    skill_evidence: dict[str, list[str]] = Field(default_factory=dict)  # skill -> posting ids
+    processed_posting_ids: list[str] = Field(default_factory=list)      # postings skills were read from
+    baseline_query: Optional[str] = None      # the first, un-broadened query
+    baseline_matches: Optional[int] = None    # its match count: the demand measure
     insights: list[Insight] = Field(default_factory=list)
 
 
@@ -186,6 +198,7 @@ class ScoutState(TypedDict, total=False):
     needs_clarification: bool
     questions: list[str]
     answers: list[str]
+    transcript: list[str]                 # each question with its answer
     clarify_rounds: int
     unresolved: bool
     search_plan: SearchPlan
@@ -197,6 +210,8 @@ class ScoutState(TypedDict, total=False):
     postings: list[Posting]
     seen_ids: set[str]
     query_match_counts: dict[str, int]
+    baseline: tuple                       # (query label, matches) of the first search
+    retrieved_at: list[str]               # when the job data used was fetched
     dropped_irrelevant: int
     retry_count: int
     api_calls_made: int

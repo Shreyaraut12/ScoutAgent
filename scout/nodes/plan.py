@@ -2,11 +2,10 @@
 
 from __future__ import annotations
 
-import re
-
 from pydantic import BaseModel, Field
 
-from scout.analysis.dates import requested_max_days
+from scout.analysis.dates import requested_range
+from scout.analysis.relevance import title_tokens
 from scout.nodes.deps import Deps
 from scout.state import ScoutState, SearchPlan
 
@@ -16,31 +15,23 @@ class TitleVariants(BaseModel):
     titles: list[str] = Field(default_factory=list, description="at most 3 strict synonyms")
 
 
-_ABBREVIATIONS = {
-    "ml": "machine learning", "bi": "business intelligence", "qa": "quality assurance",
-    "ai": "artificial intelligence", "front end": "frontend", "back end": "backend",
-}
+# Words a synonym may add without naming a different specialism.
+_NEUTRAL = {"analytic", "analysi", "reporting", "insight", "application"}
 _SAME_HEAD = [{"engineer", "developer", "programmer"}]
-
-
-def _title_words(title: str) -> list[str]:
-    text = " ".join(re.findall(r"[a-z0-9+#]+", title.lower()))
-    for short, full in _ABBREVIATIONS.items():
-        text = re.sub(rf"\b{short}\b", full, text)
-    return [w for w in text.split() if w not in {"senior", "junior", "sr", "jr"}]
 
 
 def same_role(role: str, variant: str) -> bool:
     """A variant keeps every qualifier of the role and the same kind of job, so
-    "Data Analyst" can never become "Data Engineer" or "Business Analyst"."""
-    ours, theirs = _title_words(role), _title_words(variant)
+    "Data Analyst" can never become "Data Engineer" or "Data Science Analyst"."""
+    ours, theirs = title_tokens(role), title_tokens(variant)
     if not ours or not theirs:
         return False
     head, qualifiers = ours[-1], set(ours[:-1])
     heads = {head}
     if qualifiers:
         heads |= next((group for group in _SAME_HEAD if head in group), set())
-    return theirs[-1] in heads and qualifiers <= set(theirs[:-1])
+    added = set(theirs[:-1]) - qualifiers
+    return theirs[-1] in heads and qualifiers <= set(theirs[:-1]) and added <= _NEUTRAL
 
 
 def plan_search(state: ScoutState, deps: Deps) -> dict:
@@ -57,7 +48,7 @@ def plan_search(state: ScoutState, deps: Deps) -> dict:
         if same_role(query.role, title) and title.lower() not in {t.lower() for t in titles}:
             titles.append(title)
 
-    asked = requested_max_days("\n".join([state["raw_request"], *state.get("answers", [])]))
+    asked, _ = requested_range([*reversed(state.get("answers", [])), state["raw_request"]])
     days = asked or deps.config.max_days_old
     plan = SearchPlan(
         max_days_old=days, date_range_fixed=bool(asked),

@@ -5,10 +5,11 @@ from __future__ import annotations
 
 import re
 from typing import Iterable
+from urllib.parse import quote, urlsplit
 
 from pydantic import BaseModel
 
-from scout.analysis.confidence import confidence
+from scout.analysis.confidence import salary_confidence
 from scout.analysis.outlook import outlook
 from scout.nodes.analyse import money
 from scout.nodes.deps import Deps
@@ -50,9 +51,10 @@ def _recommendation(state: ScoutState, analysis: Analysis, deps: Deps) -> Recomm
     title = " ".join(filter(None, [query.seniority, query.role])).strip()
     band = None
     if salary and salary.p25 is not None:
+        levels = ", all seniority levels" if query.seniority else ""
         band = (f"{money(salary, salary.p25)} to {money(salary, salary.p75)} per year (disclosed "
-                f"salaries, n={salary.disclosed_count}, "
-                f"{confidence(salary.disclosed_count, deps.config).value} confidence)")
+                f"salaries, n={salary.disclosed_count}{levels}, "
+                f"{salary_confidence(salary, deps.config).value} confidence)")
     return Recommendation(job_title=title, salary_band=band,
                           top_skills=[s.name for s in analysis.skills if s.count > 1][:5])
 
@@ -131,12 +133,17 @@ def write_brief(state: ScoutState, deps: Deps) -> dict:
 def stop_gracefully(state: ScoutState, deps: Deps) -> dict:
     query = state["parsed"]
     missing = ", ".join(query.missing_essentials())
+    asked = " ".join(state.get("questions", []))
     notes = state.get("run_notes", []) + ["No search was run."]
     if state.get("llm_calls_made", 0) >= deps.config.max_llm_calls:
         why = (f"the language-model call budget of {deps.config.max_llm_calls} was used up before "
-               f"the request was understood (still missing {missing})")
+               "the request was understood")
     else:
-        why = f"still missing {missing}"
+        why = "the request could not be settled"
+    if missing:
+        why += f" (still missing {missing})"
+    if asked:
+        why += f". Open question: {asked}"
     brief = MarketBrief(
         summary=f"Insufficient information to search: {why}. Nothing was assumed. {SUPPLY_UNKNOWN}",
         insights=[],
@@ -148,26 +155,44 @@ def stop_gracefully(state: ScoutState, deps: Deps) -> dict:
     return {"brief": brief, "run_notes": notes}
 
 
+def _md(text: str) -> str:
+    """One line of text that cannot add links, HTML, headings or emphasis."""
+    line = " ".join("".join(c if c.isprintable() else " " for c in str(text)).split())
+    line = re.sub(r"([\\`*_\[\]|])", r"\\\1", line)
+    return line.replace("<", "&lt;").replace(">", "&gt;")
+
+
+def _link(url: str | None) -> str | None:
+    """An http(s) URL safe inside a Markdown link, else None."""
+    try:
+        parts = urlsplit(url or "")
+    except ValueError:
+        return None
+    if parts.scheme not in ("http", "https") or not parts.netloc:
+        return None
+    return quote(url, safe=":/?&=%#@+,;-._~!$'*")
+
+
 def render_markdown(brief: MarketBrief, postings: Iterable[Posting] = ()) -> str:
     """The five sections, with up to three source links per insight."""
-    urls = {p.id: p.redirect_url for p in postings if p.redirect_url}
-    lines = ["# Talent market brief", "", "## Summary", brief.summary, "", "## Insights"]
+    urls = {p.id: _link(p.redirect_url) for p in postings}
+    lines = ["# Talent market brief", "", "## Summary", _md(brief.summary), "", "## Insights"]
     for i in brief.insights:
-        sources = [urls[e] for e in i.evidence_ids if e in urls][:3]
+        sources = [urls[e] for e in i.evidence_ids if urls.get(e)][:3]
         links = " ".join(f"[{n}]({url})" for n, url in enumerate(sources, 1))
         lines.append(
-            f"- {i.text} _({i.confidence.value} confidence, n={i.n_postings})_ {links}".rstrip())
+            f"- {_md(i.text)} _({i.confidence.value} confidence, n={i.n_postings})_ {links}".rstrip())
     if not brief.insights:
         lines.append("- Not available.")
     rec, view = brief.recommendations, brief.hiring_outlook
     lines += [
         "", "## Recommendations",
-        f"- Job title: {rec.job_title}",
-        f"- Salary band: {rec.salary_band or 'not available'}",
-        f"- Top skills: {', '.join(rec.top_skills) or 'not available'}",
+        f"- Job title: {_md(rec.job_title)}",
+        f"- Salary band: {_md(rec.salary_band or 'not available')}",
+        f"- Top skills: {_md(', '.join(rec.top_skills) or 'not available')}",
         "", "## Hiring outlook",
         f"**{view.label.value if view.label else 'Not available'}** "
-        f"({view.confidence.value} confidence). {view.reason}", "", f"_{view.basis}_",
-        "", "## Run notes", *(f"- {n}" for n in brief.run_notes),
+        f"({view.confidence.value} confidence). {_md(view.reason)}", "", f"_{_md(view.basis)}_",
+        "", "## Run notes", *(f"- {_md(n)}" for n in brief.run_notes),
     ]
     return "\n".join(lines) + "\n"

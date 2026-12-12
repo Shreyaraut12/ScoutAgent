@@ -225,11 +225,13 @@ def test_values_the_user_never_gave_are_not_accepted(make_graph, parsed):
 
 
 @pytest.mark.parametrize(
-    "name,code", [("India", "in"), ("United States", "us"), ("USA", "us"), ("UK", "gb")]
+    "city,name,code",
+    [("Bangalore", "India", "in"), ("Austin", "United States", "us"), ("Austin", "USA", "us"),
+     ("London", "UK", "gb")],
 )
-def test_country_names_from_the_model_become_adzuna_codes(make_graph, name, code):
-    llm = FakeLLM([{**CLEAR, "country": name}])
-    state = start(make_graph(llm, FakeAdzuna({})), CLEAR_TEXT, "t5b")
+def test_country_names_from_the_model_become_adzuna_codes(make_graph, city, name, code):
+    llm = FakeLLM([{**CLEAR, "location": city, "country": name}])
+    state = start(make_graph(llm, FakeAdzuna({})), f"Hire a Data Analyst in {city}", "t5b")
 
     assert pending_questions(state) == []
     assert state["parsed"].country == code

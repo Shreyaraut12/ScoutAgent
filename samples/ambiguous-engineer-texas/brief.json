@@ -1,5 +1,5 @@
 {
-  "summary": "44 unique postings matched 'Engineer' in Texas, posted within the last 30 days. Median disclosed salary is USD 230,000 per year (middle half USD 111,500 to USD 275,000), from 23 of 44 postings (52% disclose pay). Demand-side hiring outlook: Hard to fill. Candidate supply is unknown (not measured).",
+  "summary": "44 unique postings matched 'Engineer' in Texas, posted within the last 30 days. Median disclosed salary is USD 230,000 per year (middle half USD 111,500 to USD 275,000), from 23 of 44 postings (52% disclose pay). Salary concentration: IBM supplies 14 of these 23, from 6 employers in total. Demand-side hiring outlook: Hard to fill. Candidate supply is unknown (not measured). Skills were analysed for only 15 of 44 postings.",
   "insights": [
     {
       "text": "44 unique postings matched the role and location.",
@@ -53,8 +53,8 @@
       ]
     },
     {
-      "text": "Median disclosed salary is USD 230,000 per year (middle half USD 111,500 to USD 275,000), from 23 of 44 postings (52% disclose pay).",
-      "confidence": "Medium",
+      "text": "Median disclosed salary is USD 230,000 per year (middle half USD 111,500 to USD 275,000), from 23 of 44 postings (52% disclose pay). Salary concentration: IBM supplies 14 of these 23, from 6 employers in total.",
+      "confidence": "Low",
       "n_postings": 23,
       "evidence_ids": [
         "5971353978",
@@ -80,17 +80,6 @@
         "5998255698",
         "5998766548",
         "6000698567"
-      ]
-    },
-    {
-      "text": "Most named skills: back-end (2 of 44), devops (2 of 44), dod clearance: secret (2 of 44), front-end (2 of 44), full-stack (2 of 44).",
-      "confidence": "Low",
-      "n_postings": 4,
-      "evidence_ids": [
-        "5977636638",
-        "5992738610",
-        "6000346905",
-        "6000354858"
       ]
     },
     {
@@ -179,14 +168,8 @@
   ],
   "recommendations": {
     "job_title": "Engineer",
-    "salary_band": "USD 111,500 to USD 275,000 per year (disclosed salaries, n=23, Medium confidence)",
-    "top_skills": [
-      "back-end",
-      "devops",
-      "dod clearance: secret",
-      "front-end",
-      "full-stack"
-    ]
+    "salary_band": "USD 111,500 to USD 275,000 per year (disclosed salaries, n=23, Low confidence)",
+    "top_skills": []
   },
   "hiring_outlook": {
     "label": "Hard to fill",
@@ -196,14 +179,15 @@
   },
   "run_notes": [
     "Asked: 'Engineer' is broad. Which kind (for example software, civil or sales)? Reply with the full job title. Answered: Just engineer, any discipline",
-    "Asked: 'engineer' is broad. Which kind (for example software, civil or sales)? Reply with the full job title. Answered: All engineering disciplines, keep it as engineer",
+    "Asked: 'Engineer' is broad. Which kind (for example software, civil or sales)? Reply with the full job title. Answered: All engineering disciplines, keep it as engineer",
     "The role 'Engineer' is still broad; results may mix different jobs.",
     "Approved search scope: 'Texas' (us). It is never widened.",
     "Date range: postings from the last 30 days (default).",
-    "Searched 'Engineer' in 'Texas', last 30 days (chosen by the model) from cache data: 50 returned, 44 new relevant, 6 irrelevant, 0 outside the date range.",
+    "Searched 'Engineer' in 'Texas', last 30 days (chosen by the model) from cache data retrieved 2026-12-12: 50 returned, 44 new relevant, 6 irrelevant, 0 outside the date range.",
+    "Salary concentration: IBM supplies 14 of these 23, from 6 employers in total. The median may reflect their pay bands rather than the market; salary confidence is lowered one level.",
+    "Skills were extracted from 15 of 44 postings (language model unavailable, incomplete output, or the call budget of 16 was reached).",
     "No model interpretation was added: the named skills are too scattered to generalise from.",
     "Match counts are search results per query, not market size.",
-    "Salary uses employer-disclosed figures only, assumed annual; 21 predicted or unknown-source excluded, 0 used from a single stated bound.",
-    "Skill counts are lower bounds: job descriptions are truncated snippets."
+    "Salary uses employer-disclosed figures only, assumed annual; 21 predicted or unknown-source excluded, 0 used from a single stated bound."
   ]
 }

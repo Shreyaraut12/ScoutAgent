@@ -20,13 +20,19 @@ def top_employers(postings: Iterable[Posting], limit: int = 5) -> list[LabeledCo
     return sorted(counts.values(), key=lambda e: (-e.count, e.name.lower()))[:limit]
 
 
-def posting_age_days(posting: Posting, now: datetime) -> Optional[int]:
-    """Whole days since the posting was created, or None if it has no readable date."""
+def posting_created(posting: Posting) -> Optional[datetime]:
+    """Timezone-aware creation time, or None if absent, unreadable or naive."""
     try:
         created = datetime.fromisoformat((posting.created or "").replace("Z", "+00:00"))
-        return max((now - created).days, 0)
     except (ValueError, TypeError):
         return None
+    return created if created.tzinfo else None
+
+
+def posting_age_days(posting: Posting, now: datetime) -> Optional[int]:
+    """Whole days since creation (for display); None if unknown or in the future."""
+    created = posting_created(posting)
+    return None if created is None or created > now else (now - created).days
 
 
 def recency_days_median(postings: Iterable[Posting], now: datetime) -> Optional[float]:

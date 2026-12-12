@@ -28,7 +28,8 @@ _NOT_PLACES = set(
     "time contract permanent senior junior experience years salary team surrounding area areas "
     "nearby also hire hiring need we looking role job jobs both either only fresher freshers last "
     "past days weeks months sql python excel engineer analyst developer manager just only city "
-    "search required preferred skills skill knowledge immediate joiner start budget".split()
+    "search required preferred skills skill knowledge immediate joiner start budget posted since "
+    "this month week today yesterday recent date day default".split()
 )
 _COUNTRIES = set(
     "australia austria belgium brazil canada switzerland germany spain france uk india italy "
@@ -40,11 +41,26 @@ _INDIAN_STATES = {
     "odisha", "punjab", "rajasthan", "tamil nadu", "telangana", "uttar pradesh", "uttarakhand",
     "west bengal",
 }
-_CITIES = set(
-    "bangalore mumbai delhi pune hyderabad chennai kolkata ahmedabad gurgaon noida jaipur kochi "
-    "indore chandigarh coimbatore austin dallas houston denver seattle boston chicago atlanta "
-    "london manchester berlin toronto sydney".split()
-) | {"new york", "san francisco", "los angeles", "san antonio"}
+# city -> countries, the conventional reading first
+_CITY_COUNTRIES = {
+    **dict.fromkeys("bangalore mumbai delhi pune hyderabad chennai kolkata ahmedabad gurgaon noida "
+                    "jaipur kochi indore chandigarh coimbatore mysore".split(), ("in",)),
+    **dict.fromkeys("austin dallas houston denver seattle boston chicago atlanta".split(), ("us",)),
+    **dict.fromkeys(["new york", "san francisco", "los angeles", "san antonio"], ("us",)),
+    "london": ("gb", "ca"), "manchester": ("gb", "us"), "birmingham": ("gb", "us"),
+    "berlin": ("de",), "munich": ("de",), "toronto": ("ca",), "vancouver": ("ca",),
+    "sydney": ("au",), "melbourne": ("au",), "paris": ("fr", "us"), "auckland": ("nz",),
+}
+_CITIES = set(_CITY_COUNTRIES)
+
+# The model often answers with a country name instead of the 2-letter code.
+COUNTRY_CODES = {
+    "australia": "au", "austria": "at", "belgium": "be", "brazil": "br", "canada": "ca",
+    "switzerland": "ch", "germany": "de", "spain": "es", "france": "fr", "united kingdom": "gb",
+    "great britain": "gb", "uk": "gb", "england": "gb", "india": "in", "italy": "it",
+    "mexico": "mx", "netherlands": "nl", "new zealand": "nz", "poland": "pl", "singapore": "sg",
+    "united states": "us", "united states of america": "us", "usa": "us", "south africa": "za",
+}
 
 
 def _name(segment: str) -> str:
@@ -69,6 +85,41 @@ def _place_like(segment: str, role_words: set[str]) -> bool:
     if not words or len(words) > 3 or any(c.isdigit() for c in segment):
         return False
     return not ({w.lower() for w in words} & _NOT_PLACES) and not (_words(segment) & role_words)
+
+
+def countries_of(location: str) -> tuple[str, ...]:
+    """Countries the written place can be in; () if this module cannot tell."""
+    for part in reversed([p for p in location.split(",") if p.strip()]):
+        name = _name(part)
+        if name == "us" or name in _US_STATES.values():
+            return ("us",)
+        if name == "uk":
+            return ("gb",)
+        if name in COUNTRY_CODES:
+            return (COUNTRY_CODES[name],)
+        if name in _INDIAN_STATES:
+            return ("in",)
+        if name in _CITY_COUNTRIES:
+            return _CITY_COUNTRIES[name]
+    return ()
+
+
+def stated_countries(texts: list[str], supported: frozenset) -> set[str]:
+    """Countries the user named, taken from the latest text naming any. An answer
+    (every text but the last) may be a bare country code."""
+    for index, text in enumerate(texts):
+        bare = text.strip(" .").lower()
+        if index < len(texts) - 1 and bare in supported:
+            return {bare}
+        found = {code for name, code in COUNTRY_CODES.items()
+                 if name != "uk" and re.search(rf"\b{name}\b", text, re.IGNORECASE)}
+        if re.search(r"\bUS\b|\bU\.S\.", text):
+            found.add("us")
+        if re.search(r"\bUK\b", text):
+            found.add("gb")
+        if found:
+            return found
+    return set()
 
 
 def _canonical(text: str) -> str:

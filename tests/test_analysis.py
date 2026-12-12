@@ -55,13 +55,14 @@ def test_dedupe_does_not_mutate_the_callers_set_and_drops_blank_ids():
     [
         ("Data Analyst", True),
         ("Senior Data Analyst - Marketing", True),
-        ("Analyst, Data Operations", True),
+        ("Analyst - Data", True),
+        ("Analyst, Data Operations", False),
         ("Data Engineer", False),
         ("Business Analyst", False),
         ("Database Analyst", False),
     ],
 )
-def test_title_must_contain_every_word_of_the_role(title, keep):
+def test_title_must_name_the_role_as_a_phrase(title, keep):
     kept, dropped = filter_relevant([post(title=title, **BANGALORE)], query())
 
     assert (len(kept), dropped) == ((1, 0) if keep else (0, 1))
@@ -214,6 +215,7 @@ def analysis(matches, age, n=50):
     return Analysis(
         unique_postings_analysed=n, recency_days_median=age,
         query_match_counts={"data analyst": matches} if matches is not None else {},
+        baseline_query="data analyst", baseline_matches=matches,
     )
 
 
@@ -239,9 +241,9 @@ def test_outlook_always_says_candidate_supply_is_unknown_and_never_claims_high()
     assert result.confidence == Confidence.MEDIUM
 
 
-def test_outlook_uses_the_first_query_and_never_sums_queries():
+def test_outlook_uses_the_baseline_query_and_never_sums_queries():
     a = analysis(60, 60)
-    a.query_match_counts = {"data analyst": 60, "analyst": 9000}
+    a.query_match_counts = {"analyst": 9000, "data analyst": 60}  # order is irrelevant
     result = outlook(a, Config())
 
     assert result.label == Outlook.FAVOURABLE

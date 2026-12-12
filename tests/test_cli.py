@@ -260,30 +260,41 @@ def test_the_model_cannot_drop_the_narrower_part_of_a_location(
 
 
 # ── numbers come from the evidence ───────────────────────────────────────────
-def test_every_number_in_the_brief_can_be_recomputed_from_the_evidence(tmp_path):
+def test_each_figure_is_attached_to_the_right_claim(tmp_path):
     postings = [raw(i) for i in range(1, 13)] + [raw(13, salary_is_predicted="1")]
     run = Run(tmp_path, FakeLLM([CLEAR]), FakeAdzuna({("data analyst", 1): postings}, count=640))
     run(CLEAR_TEXT, "--thread-id", "n")
     brief, evidence = run.report("n", "brief.json"), run.report("n", "evidence.json")
 
     kept = evidence["postings"]
-    pay = [p["salary_min"] for p in kept if not p["salary_is_predicted"]]
+    paid = [p for p in kept if not p["salary_is_predicted"]]
+    pay = [p["salary_min"] for p in paid]
     p25, _, p75 = quantiles(pay, n=4, method="inclusive")
-    employers = [p["company"] for p in kept]
-    allowed = {
-        len(kept), len(pay), round(100 * len(pay) / len(kept)), round(median(pay)), round(p25),
-        round(p75), employers.count("Acme"), employers.count("Beta"),
-        640, (NOW.day - 1), 30,  # match count; posting age; date range in days
-    }
-    claims = json.dumps([brief["summary"], [i["text"] for i in brief["insights"]],
-                         brief["recommendations"]["salary_band"], brief["hiring_outlook"]["reason"]])
-    # "p25/p75" style labels do not occur; every digit group is a claim
-    found = {int(n.replace(",", "")) for n in re.findall(r"\d[\d,]*", claims)}
-    assert found <= allowed, found - allowed
-    ids = {p["id"] for p in kept}
-    for insight in brief["insights"]:
-        assert set(insight["evidence_ids"]) <= ids
-        assert insight["n_postings"] == len(insight["evidence_ids"])
+    share = round(100 * len(pay) / len(kept))
+    salary = (f"Median disclosed salary is INR {median(pay):,.0f} per year (middle half INR "
+              f"{p25:,.0f} to INR {p75:,.0f}), from {len(pay)} of {len(kept)} postings "
+              f"({share}% disclose pay). Salary concentration: Acme supplies 6 of these 12, from "
+              "2 employers in total.")
+    ids = sorted(p["id"] for p in kept)
+    expected = [
+        (f"{len(kept)} unique postings matched the role and location.", ids),
+        (salary, sorted(p["id"] for p in paid)),
+        ("Most named skills: python (13 of 13), sql (13 of 13).", ids),
+        ("Most frequent employers: Acme (7), Beta (6).", ids),
+        (f"Median posting age is {NOW.day - 1} days.", ids),
+    ]
+
+    assert [(i["text"], i["evidence_ids"]) for i in brief["insights"]] == expected
+    assert [i["n_postings"] for i in brief["insights"]] == [len(e) for _, e in expected]
+    assert brief["summary"].startswith(
+        f"13 unique postings matched 'Data Analyst' in Bangalore, posted within the last 30 days. "
+        f"{salary} Demand-side hiring outlook: Competitive.")
+    assert brief["recommendations"]["salary_band"] == (
+        f"INR {p25:,.0f} to INR {p75:,.0f} per year (disclosed salaries, n=12, Low confidence)")
+    assert brief["hiring_outlook"]["reason"] == (
+        "640 search matches for 'Data Analyst (last 30 days)' (not market size); median age of "
+        "13 analysed postings is 10 days.")
+    assert evidence["analysis"]["skill_evidence"] == {"python": ids, "sql": ids}
 
 
 @pytest.mark.parametrize(

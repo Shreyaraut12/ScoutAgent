@@ -10,8 +10,11 @@ from typing import Optional
 
 from pydantic import BaseModel, Field
 
-from scout.analysis.geography import resolve_location
-from scout.analysis.relevance import mentions_place
+from scout.analysis.dates import requested_range
+from scout.analysis.geography import (
+    COUNTRY_CODES, countries_of, resolve_location, stated_countries,
+)
+from scout.analysis.relevance import mentions_place, role_is_supported
 from scout.nodes.deps import Deps
 from scout.state import RoleQuery, ScoutState
 from scout.tools.adzuna import COUNTRIES
@@ -46,19 +49,9 @@ _VAGUE = {
 }
 
 
-# The model often answers with a country name instead of the 2-letter code.
-_COUNTRY_CODES = {
-    "australia": "au", "austria": "at", "belgium": "be", "brazil": "br", "canada": "ca",
-    "switzerland": "ch", "germany": "de", "spain": "es", "france": "fr", "united kingdom": "gb",
-    "great britain": "gb", "uk": "gb", "england": "gb", "india": "in", "italy": "it",
-    "mexico": "mx", "netherlands": "nl", "new zealand": "nz", "poland": "pl", "singapore": "sg",
-    "united states": "us", "united states of america": "us", "usa": "us", "south africa": "za",
-}
-
-
 def country_code(value: Optional[str]) -> Optional[str]:
     name = " ".join(re.findall(r"[a-z]+", (value or "").lower()))
-    name = _COUNTRY_CODES.get(name, name)
+    name = COUNTRY_CODES.get(name, name)
     return name if name in COUNTRIES else None
 
 
@@ -71,14 +64,15 @@ def role_is_broad(role: str) -> bool:
     return len(words) == 1 and words[0] in _GENERIC_ROLES
 
 
-def _role_was_given(role: str, text: str) -> bool:
-    typed = re.findall(r"[a-z0-9+#]+", text.lower())
-    return any(
-        word.startswith(t[:4]) if len(t) >= 4 else word == t
-        for word in re.findall(r"[a-z0-9+#]+", role.lower())
-        if word not in {"senior", "junior", "sr", "jr"}
-        for t in typed
-    )
+def _country(location: str, proposed: Optional[str], texts: list[str]) -> Optional[str]:
+    """The country only if it agrees with the place the user wrote; else None, so
+    the user is asked. The model alone never decides it."""
+    possible = countries_of(location)
+    stated = stated_countries(texts, COUNTRIES)
+    if stated:
+        code = next(iter(stated)) if len(stated) == 1 else None
+        return code if code in COUNTRIES and (not possible or code in possible) else None
+    return proposed if possible and proposed == possible[0] else None
 
 
 def accept(parsed: ParsedRequest, texts: list[str]) -> tuple[RoleQuery, list[str]]:
@@ -89,7 +83,7 @@ def accept(parsed: ParsedRequest, texts: list[str]) -> tuple[RoleQuery, list[str
     location = (parsed.location or "").strip() or None
     country = country_code(parsed.country)
 
-    if role and not _role_was_given(role, user_text):
+    if role and not role_is_supported(role, user_text):
         role = None
     if location and not mentions_place(user_text, location):
         location = None
@@ -97,8 +91,8 @@ def accept(parsed: ParsedRequest, texts: list[str]) -> tuple[RoleQuery, list[str
     pointed = bool(location)
     if location:
         location, several = resolve_location(texts, location, role or "")
-    if not location:
-        country = None
+    country = _country(location, country, texts) if location else None
+    _, unclear_date = requested_range(texts)
 
     query = RoleQuery(role=role, location=location, country=country,
                       seniority=parsed.seniority, remote=parsed.remote)
@@ -127,6 +121,10 @@ def accept(parsed: ParsedRequest, texts: list[str]) -> tuple[RoleQuery, list[str
             f"Which country is '{location}' in? "
             f"Supported country codes: {', '.join(sorted(COUNTRIES))}."
         )
+    if unclear_date:
+        questions.append(
+            f"I could not turn '{unclear_date}' into a date range. Which posting date range "
+            "should I use? Reply like 'last 14 days', or 'default'.")
     if not questions and parsed.clarifying_question:
         questions.append(parsed.clarifying_question)
     return query, questions

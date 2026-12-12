@@ -10,7 +10,7 @@ import re
 
 from pydantic import BaseModel, Field
 
-from scout.analysis.confidence import confidence
+from scout.analysis.confidence import confidence, salary_confidence
 from scout.analysis.demand import recency_days_median, top_employers
 from scout.analysis.salary import salary_stats
 from scout.analysis.skills import merge_skills, skill_evidence
@@ -87,7 +87,7 @@ def _extract(postings: list[Posting], deps: Deps, used: int):
     processed: set[str] = set()
     # every posting should be analysed: large sets use bigger batches, then merge
     calls = max(deps.config.max_llm_calls - used - 1 - RETRY_SLACK, 1)
-    size = max(deps.config.skill_batch_size, min(math.ceil(len(postings) / calls), MAX_BATCH), 1)
+    size = min(max(deps.config.skill_batch_size, math.ceil(len(postings) / calls), 1), MAX_BATCH)
     for i in range(0, len(postings), size):
         batch = {p.id: p for p in postings[i:i + size]}
         blocks = "\n".join(
@@ -113,10 +113,17 @@ def money(salary: SalaryStats, value: float) -> str:
     return f"{salary.currency} {value:,.0f}"
 
 
+def concentration(salary: SalaryStats) -> str:
+    if not salary.concentrated:
+        return ""
+    return (f" Salary concentration: {salary.top_employer} supplies {salary.top_employer_count} of "
+            f"these {salary.disclosed_count}, from {salary.employer_count} employers in total.")
+
+
 def _insights(postings, analysis: Analysis, evidence, processed, deps: Deps) -> list[Insight]:
-    def insight(text: str, ids) -> Insight:
+    def insight(text: str, ids, level=None) -> Insight:
         ids = sorted(ids)
-        return Insight(text=text, confidence=confidence(len(ids), deps.config),
+        return Insight(text=text, confidence=level or confidence(len(ids), deps.config),
                        n_postings=len(ids), evidence_ids=ids)
 
     found = [insight(f"{len(postings)} unique postings matched the role and location.",
@@ -133,7 +140,8 @@ def _insights(postings, analysis: Analysis, evidence, processed, deps: Deps) -> 
         found.append(insight(
             f"Median disclosed salary is {money(salary, salary.median)} per year{spread}, from "
             f"{salary.disclosed_count} of {len(postings)} postings "
-            f"({salary.disclosure_rate:.0%} disclose pay).", disclosed))
+            f"({salary.disclosure_rate:.0%} disclose pay)." + concentration(salary),
+            disclosed, salary_confidence(salary, deps.config)))
 
     if analysis.skills:
         top = analysis.skills[:5]
@@ -159,14 +167,15 @@ def analyse(state: ScoutState, deps: Deps) -> dict:
     pairs, processed, used = _extract(postings, deps, state.get("llm_calls_made", 0))
     evidence = skill_evidence(pairs, processed)
 
-    counts = state.get("query_match_counts", {})
-    role_queries = [k for k in counts if k.startswith(f"{state['parsed'].role} (")]
-    if role_queries:
-        counts = {role_queries[-1]: counts[role_queries[-1]], **counts}
+    baseline_query, baseline_matches = state.get("baseline", (None, None))
     analysis = Analysis(
         unique_postings_analysed=len(postings),
         skills_analysed=len(processed),
-        query_match_counts=counts,
+        processed_posting_ids=sorted(processed),
+        skill_evidence=evidence,
+        query_match_counts=state.get("query_match_counts", {}),
+        baseline_query=baseline_query,
+        baseline_matches=baseline_matches,
         top_employers=top_employers(postings),
         recency_days_median=recency_days_median(postings, deps.now()),
         salary=salary_stats(postings, CURRENCIES[state["parsed"].country]),
@@ -176,6 +185,12 @@ def analyse(state: ScoutState, deps: Deps) -> dict:
         analysis.insights = _insights(postings, analysis, evidence, processed, deps)
 
     notes = list(state.get("run_notes", []))
+    if analysis.salary.concentrated:
+        notes.append(concentration(analysis.salary).strip() + " The median may reflect their pay "
+                     "bands rather than the market; salary confidence is lowered one level.")
+    if state["parsed"].seniority:
+        notes.append(f"Seniority '{state['parsed'].seniority}' was not used to filter postings; "
+                     "salary and skills mix all levels.")
     outside = state.get("stale_ids", set()) - {p.id for p in postings}
     if outside:
         notes.append(f"{len(outside)} postings outside the date range (older or undated) "

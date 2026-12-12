@@ -1,9 +1,12 @@
 {
   "thread_id": "demo-ambiguous",
-  "llm_calls_made": 9,
+  "llm_calls_made": 13,
   "api_calls_made": 0,
+  "data_retrieved_at": [
+    "2026-12-12T17:08:53.902686+00:00"
+  ],
   "analysis": {
-    "skills_analysed": 44,
+    "skills_analysed": 15,
     "unique_postings_analysed": 44,
     "query_match_counts": {
       "Engineer (last 30 days)": 27391
@@ -40,54 +43,33 @@
       "p25": 111500.0,
       "p75": 275000.0,
       "predicted_excluded": 21,
-      "single_bound_count": 0
+      "single_bound_count": 0,
+      "employer_count": 6,
+      "top_employer": "IBM",
+      "top_employer_count": 14,
+      "concentrated": true
     },
-    "skills": [
-      {
-        "name": "back-end",
-        "count": 2
-      },
-      {
-        "name": "devops",
-        "count": 2
-      },
-      {
-        "name": "dod clearance: secret",
-        "count": 2
-      },
-      {
-        "name": "front-end",
-        "count": 2
-      },
-      {
-        "name": "full-stack",
-        "count": 2
-      },
-      {
-        "name": "machine learning",
-        "count": 2
-      },
-      {
-        "name": "bim",
-        "count": 1
-      },
-      {
-        "name": "cadd",
-        "count": 1
-      },
-      {
-        "name": "gis",
-        "count": 1
-      },
-      {
-        "name": "lean",
-        "count": 1
-      },
-      {
-        "name": "six sigma",
-        "count": 1
-      }
+    "skills": [],
+    "skill_evidence": {},
+    "processed_posting_ids": [
+      "5996272888",
+      "5996272928",
+      "5996272929",
+      "5996272942",
+      "5996272950",
+      "5996272974",
+      "5996272986",
+      "5996272997",
+      "5996273000",
+      "5996273009",
+      "5998255653",
+      "5998255657",
+      "5998255698",
+      "5998766548",
+      "6000049550"
     ],
+    "baseline_query": "Engineer (last 30 days)",
+    "baseline_matches": 27391,
     "insights": [
       {
         "text": "44 unique postings matched the role and location.",
@@ -141,8 +123,8 @@
         ]
       },
       {
-        "text": "Median disclosed salary is USD 230,000 per year (middle half USD 111,500 to USD 275,000), from 23 of 44 postings (52% disclose pay).",
-        "confidence": "Medium",
+        "text": "Median disclosed salary is USD 230,000 per year (middle half USD 111,500 to USD 275,000), from 23 of 44 postings (52% disclose pay). Salary concentration: IBM supplies 14 of these 23, from 6 employers in total.",
+        "confidence": "Low",
         "n_postings": 23,
         "evidence_ids": [
           "5971353978",
@@ -168,17 +150,6 @@
           "5998255698",
           "5998766548",
           "6000698567"
-        ]
-      },
-      {
-        "text": "Most named skills: back-end (2 of 44), devops (2 of 44), dod clearance: secret (2 of 44), front-end (2 of 44), full-stack (2 of 44).",
-        "confidence": "Low",
-        "n_postings": 4,
-        "evidence_ids": [
-          "5977636638",
-          "5992738610",
-          "6000346905",
-          "6000354858"
         ]
       },
       {

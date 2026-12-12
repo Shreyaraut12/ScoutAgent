@@ -1,10 +1,13 @@
 {
   "thread_id": "demo-clear",
-  "llm_calls_made": 8,
+  "llm_calls_made": 6,
   "api_calls_made": 0,
+  "data_retrieved_at": [
+    "2026-12-12T17:07:46.931282+00:00"
+  ],
   "analysis": {
-    "skills_analysed": 50,
-    "unique_postings_analysed": 50,
+    "skills_analysed": 39,
+    "unique_postings_analysed": 39,
     "query_match_counts": {
       "Data Analyst (last 30 days)": 216
     },
@@ -34,18 +37,22 @@
     "salary": {
       "currency": "INR",
       "period": "year",
-      "disclosed_count": 6,
-      "disclosure_rate": 0.12,
-      "median": 1275000.0,
+      "disclosed_count": 5,
+      "disclosure_rate": 0.1282051282051282,
+      "median": 1100000.0,
       "p25": 1100000.0,
-      "p75": 1562500.0,
+      "p75": 1450000.0,
       "predicted_excluded": 0,
-      "single_bound_count": 0
+      "single_bound_count": 0,
+      "employer_count": 4,
+      "top_employer": "HyrHub",
+      "top_employer_count": 2,
+      "concentrated": false
     },
     "skills": [
       {
         "name": "sql",
-        "count": 4
+        "count": 3
       },
       {
         "name": "data analytics",
@@ -53,10 +60,6 @@
       },
       {
         "name": "power bi",
-        "count": 2
-      },
-      {
-        "name": "python",
         "count": 2
       },
       {
@@ -80,6 +83,10 @@
         "count": 1
       },
       {
+        "name": "bi/reporting tools",
+        "count": 1
+      },
+      {
         "name": "business intelligence",
         "count": 1
       },
@@ -88,27 +95,11 @@
         "count": 1
       },
       {
-        "name": "data discovery",
-        "count": 1
-      },
-      {
         "name": "data engineering",
         "count": 1
       },
       {
-        "name": "data modeling",
-        "count": 1
-      },
-      {
         "name": "data modelling",
-        "count": 1
-      },
-      {
-        "name": "data quality",
-        "count": 1
-      },
-      {
-        "name": "data validation",
         "count": 1
       },
       {
@@ -124,15 +115,7 @@
         "count": 1
       },
       {
-        "name": "emerging ai-enabled analytics",
-        "count": 1
-      },
-      {
-        "name": "enrichment",
-        "count": 1
-      },
-      {
-        "name": "etl/elt",
+        "name": "environment health and safety",
         "count": 1
       },
       {
@@ -140,7 +123,7 @@
         "count": 1
       },
       {
-        "name": "mlops",
+        "name": "it portfolio management",
         "count": 1
       },
       {
@@ -148,11 +131,19 @@
         "count": 1
       },
       {
+        "name": "portfolio governance",
+        "count": 1
+      },
+      {
+        "name": "power platform",
+        "count": 1
+      },
+      {
         "name": "power query",
         "count": 1
       },
       {
-        "name": "provider domain",
+        "name": "process compliance",
         "count": 1
       },
       {
@@ -160,15 +151,15 @@
         "count": 1
       },
       {
-        "name": "relational databases",
+        "name": "python",
+        "count": 1
+      },
+      {
+        "name": "reporting & analytics",
         "count": 1
       },
       {
         "name": "risk analytics",
-        "count": 1
-      },
-      {
-        "name": "salesforce",
         "count": 1
       },
       {
@@ -178,87 +169,220 @@
       {
         "name": "sas",
         "count": 1
+      },
+      {
+        "name": "version control",
+        "count": 1
       }
     ],
+    "skill_evidence": {
+      "power bi": [
+        "5983734064",
+        "5996767200"
+      ],
+      "dax": [
+        "5983734064"
+      ],
+      "power query": [
+        "5983734064"
+      ],
+      "sql": [
+        "5983734064",
+        "5996767200",
+        "6000805227"
+      ],
+      "version control": [
+        "5983734064"
+      ],
+      "pl/sql": [
+        "6000805227"
+      ],
+      "python": [
+        "6000805227"
+      ],
+      "sas": [
+        "6000805227"
+      ],
+      "pyspark": [
+        "6000805227"
+      ],
+      "risk analytics": [
+        "6000805227"
+      ],
+      "credit risk": [
+        "6000805227"
+      ],
+      "data analytics": [
+        "5988869388",
+        "6000805227"
+      ],
+      "automation": [
+        "6000805227"
+      ],
+      "sap": [
+        "5972408749"
+      ],
+      "databricks": [
+        "5972408749"
+      ],
+      "data modelling": [
+        "5996767200"
+      ],
+      "analytics": [
+        "5996767200"
+      ],
+      "data engineering": [
+        "5996767200"
+      ],
+      "power platform": [
+        "5988869388"
+      ],
+      "business intelligence": [
+        "5988869388"
+      ],
+      "ai": [
+        "5988869388"
+      ],
+      "application development": [
+        "5988869388"
+      ],
+      "intelligent automation": [
+        "5988869388"
+      ],
+      "azure cloud technologies": [
+        "5967974292"
+      ],
+      "it portfolio management": [
+        "5996926719"
+      ],
+      "portfolio governance": [
+        "5996926719"
+      ],
+      "process compliance": [
+        "5996926719"
+      ],
+      "reporting & analytics": [
+        "5996926719"
+      ],
+      "environment health and safety": [
+        "5972595057"
+      ],
+      "bi/reporting tools": [
+        "5984919007"
+      ],
+      "data warehousing": [
+        "5984919007"
+      ]
+    },
+    "processed_posting_ids": [
+      "5963084588",
+      "5963463980",
+      "5964494066",
+      "5964774530",
+      "5964782207",
+      "5967974292",
+      "5969568911",
+      "5970531286",
+      "5972370915",
+      "5972408749",
+      "5972595057",
+      "5973111570",
+      "5975254354",
+      "5979238099",
+      "5982300432",
+      "5982438950",
+      "5983333533",
+      "5983734064",
+      "5984919007",
+      "5986177203",
+      "5987233012",
+      "5987239980",
+      "5987462482",
+      "5988869388",
+      "5988869393",
+      "5989783492",
+      "5990723811",
+      "5991319463",
+      "5993356835",
+      "5993508417",
+      "5994548741",
+      "5995666089",
+      "5996252513",
+      "5996767200",
+      "5996926719",
+      "5997996462",
+      "6000804540",
+      "6000805227",
+      "6000805333"
+    ],
+    "baseline_query": "Data Analyst (last 30 days)",
+    "baseline_matches": 216,
     "insights": [
       {
-        "text": "50 unique postings matched the role and location.",
+        "text": "39 unique postings matched the role and location.",
         "confidence": "High",
-        "n_postings": 50,
+        "n_postings": 39,
         "evidence_ids": [
           "5963084588",
           "5963463980",
           "5964494066",
           "5964774530",
           "5964782207",
-          "5965395340",
           "5967974292",
           "5969568911",
           "5970531286",
-          "5970562569",
           "5972370915",
           "5972408749",
           "5972595057",
           "5973111570",
           "5975254354",
-          "5978647204",
           "5979238099",
           "5982300432",
           "5982438950",
           "5983333533",
           "5983734064",
           "5984919007",
-          "5985833675",
           "5986177203",
-          "5986479610",
           "5987233012",
           "5987239980",
           "5987462482",
-          "5987835937",
-          "5988271203",
           "5988869388",
           "5988869393",
           "5989783492",
-          "5989786317",
           "5990723811",
           "5991319463",
           "5993356835",
           "5993508417",
-          "5993596793",
           "5994548741",
           "5995666089",
           "5996252513",
-          "5996255177",
           "5996767200",
           "5996926719",
           "5997996462",
           "6000804540",
           "6000805227",
-          "6000805333",
-          "6001429083"
+          "6000805333"
         ]
       },
       {
-        "text": "Median disclosed salary is INR 1,275,000 per year (middle half INR 1,100,000 to INR 1,562,500), from 6 of 50 postings (12% disclose pay).",
+        "text": "Median disclosed salary is INR 1,100,000 per year (middle half INR 1,100,000 to INR 1,450,000), from 5 of 39 postings (13% disclose pay).",
         "confidence": "Low",
-        "n_postings": 6,
+        "n_postings": 5,
         "evidence_ids": [
           "5963084588",
           "5964494066",
           "5967974292",
           "5987233012",
-          "5993596793",
           "5997996462"
         ]
       },
       {
-        "text": "Most named skills: sql (4 of 50), data analytics (2 of 50), power bi (2 of 50), python (2 of 50), ai (1 of 50).",
+        "text": "Most named skills: sql (3 of 39), data analytics (2 of 39), power bi (2 of 39), ai (1 of 39), analytics (1 of 39).",
         "confidence": "Low",
-        "n_postings": 5,
+        "n_postings": 4,
         "evidence_ids": [
           "5983734064",
           "5988869388",
-          "5993596793",
           "5996767200",
           "6000805227"
         ]
@@ -280,58 +404,47 @@
       {
         "text": "Median posting age is 9 days.",
         "confidence": "High",
-        "n_postings": 50,
+        "n_postings": 39,
         "evidence_ids": [
           "5963084588",
           "5963463980",
           "5964494066",
           "5964774530",
           "5964782207",
-          "5965395340",
           "5967974292",
           "5969568911",
           "5970531286",
-          "5970562569",
           "5972370915",
           "5972408749",
           "5972595057",
           "5973111570",
           "5975254354",
-          "5978647204",
           "5979238099",
           "5982300432",
           "5982438950",
           "5983333533",
           "5983734064",
           "5984919007",
-          "5985833675",
           "5986177203",
-          "5986479610",
           "5987233012",
           "5987239980",
           "5987462482",
-          "5987835937",
-          "5988271203",
           "5988869388",
           "5988869393",
           "5989783492",
-          "5989786317",
           "5990723811",
           "5991319463",
           "5993356835",
           "5993508417",
-          "5993596793",
           "5994548741",
           "5995666089",
           "5996252513",
-          "5996255177",
           "5996767200",
           "5996926719",
           "5997996462",
           "6000804540",
           "6000805227",
-          "6000805333",
-          "6001429083"
+          "6000805333"
         ]
       }
     ]
@@ -987,25 +1100,6 @@
       "contract_time": null
     },
     {
-      "id": "6001429083",
-      "title": "Senior Analyst/Associate - Data Analyst",
-      "company": "Future Standard",
-      "location": "Bangalore, Karnataka",
-      "location_area": [
-        "India",
-        "Karnataka",
-        "Bangalore"
-      ],
-      "description": "About Future Standard Future Standard (formerly FS Investments) is an alternative asset manager dedicated to delivering attractive returns across private equity, private credit and real estate. Following its 2023 acquisition of Portfolio Advisors, FS now manages over $86 billion for both institutional and wealth management clients around the world, drawing on 30 years of experience and operating across nine global offices. The firm’s investment professionals manage a wide range of differentiate…",
-      "salary_min": null,
-      "salary_max": null,
-      "salary_is_predicted": false,
-      "created": "2026-12-12T22:10:19Z",
-      "redirect_url": "https://www.adzuna.in/details/6001429083",
-      "category": "Accounting & Finance Jobs",
-      "contract_time": null
-    },
-    {
       "id": "5967974292",
       "title": "Business Analyst Data Analyst JobID JC0015828",
       "company": "WLEN WorldJobs LLP",
@@ -1044,26 +1138,6 @@
       "contract_time": "full_time"
     },
     {
-      "id": "5993596793",
-      "title": "Data Operation Analyst",
-      "company": "Acme Services Private Limited",
-      "location": "Richmond Town, Bangalore",
-      "location_area": [
-        "India",
-        "Karnataka",
-        "Bangalore",
-        "Richmond Town"
-      ],
-      "description": "Job Description: Develop, maintain, and monitor data pipelines using Python and SQL. Perform ETL/ELT operations, including data extraction, transformation, and loading. Integrate data from multiple sources into databases and cloud platforms. Perform data cleansing, validation, and quality checks. Write and optimize SQL queries for efficient data processing. Monitor data workflows, identify failures, and troubleshoot pipeline issues. Automate repetitive data processing tasks using Python scripts…",
-      "salary_min": 1900000.0,
-      "salary_max": 2000000.0,
-      "salary_is_predicted": false,
-      "created": "2026-12-08T00:28:53Z",
-      "redirect_url": "https://www.adzuna.in/details/5993596793",
-      "category": "IT Jobs",
-      "contract_time": null
-    },
-    {
       "id": "5972595057",
       "title": "Data Analyst and Auditor Support - Environment Health and Safety",
       "company": "3M",
@@ -1081,82 +1155,6 @@
       "redirect_url": "https://www.adzuna.in/details/5972595057",
       "category": "Scientific & QA Jobs",
       "contract_time": null
-    },
-    {
-      "id": "5970562569",
-      "title": "Data Science Analyst",
-      "company": "eBay",
-      "location": "Bangalore, Karnataka",
-      "location_area": [
-        "India",
-        "Karnataka",
-        "Bangalore"
-      ],
-      "description": "At eBay, we're more than a global ecommerce leader — we’re changing the way the world shops and sells. Our platform empowers millions of buyers and sellers in more than 190 markets around the world. We’re committed to pushing boundaries and leaving our mark as we reinvent the future of ecommerce for enthusiasts. Our customers are our compass, authenticity thrives, bold ideas are welcome, and everyone can bring their unique selves to work — every day. We're in this together, sustaining the futur…",
-      "salary_min": null,
-      "salary_max": null,
-      "salary_is_predicted": false,
-      "created": "2026-11-18T22:33:07Z",
-      "redirect_url": "https://www.adzuna.in/details/5970562569",
-      "category": "IT Jobs",
-      "contract_time": "full_time"
-    },
-    {
-      "id": "5987835937",
-      "title": "Data Management Analyst",
-      "company": "Weekday AI",
-      "location": "Bangalore, Karnataka",
-      "location_area": [
-        "India",
-        "Karnataka",
-        "Bangalore"
-      ],
-      "description": "This role is for one of Weekday’s clients Min Experience: 5 years Location: Bengaluru, Karnataka, India JobType: full-time This role is part of the Enterprise Data organization and is primarily focused on the overarching governance and architecture of all data across the enterprise. This position leads Bank initiatives that improve enterprise data quality, governance, reporting, and analytics at an advanced level of ability and technical expertise. Drives positive change across the Bank through…",
-      "salary_min": null,
-      "salary_max": null,
-      "salary_is_predicted": false,
-      "created": "2026-12-03T18:19:12Z",
-      "redirect_url": "https://www.adzuna.in/details/5987835937",
-      "category": "IT Jobs",
-      "contract_time": "full_time"
-    },
-    {
-      "id": "5986479610",
-      "title": "Data Visualization - Analyst",
-      "company": "JPMorganChase",
-      "location": "Bangalore, Karnataka",
-      "location_area": [
-        "India",
-        "Karnataka",
-        "Bangalore"
-      ],
-      "description": "Description You are a strategic thinker passionate about driving solutions in Data Visualization. You have found the right team. As a Data Visualization Specialist within the Business Management Analytics and Reporting team in Commercial Banking, you will own the full lifecycle of visualization and conversational analytics products from problem framing and data modeling to experience design, deployment, and adoption. You will partner closely with Sales, Finance, Product, Data Engineering, and p…",
-      "salary_min": null,
-      "salary_max": null,
-      "salary_is_predicted": false,
-      "created": "2026-12-02T22:25:57Z",
-      "redirect_url": "https://www.adzuna.in/details/5986479610",
-      "category": "IT Jobs",
-      "contract_time": "full_time"
-    },
-    {
-      "id": "5989786317",
-      "title": "Data Management Analyst",
-      "company": "Weekday",
-      "location": "Bangalore, Karnataka",
-      "location_area": [
-        "India",
-        "Karnataka",
-        "Bangalore"
-      ],
-      "description": "This role is for one of our clients Seniority level: Mid-Senior Level Min Experience: 5 years Location: Bengaluru, Karnataka, India JobType: full-time ₹12,00,000 - ₹18,00,000 a year This role is part of the Enterprise Data organization and is primarily focused on the overarching governance and architecture of all data across the enterprise. This position leads Bank initiatives that improve enterprise data quality, governance, reporting, and analytics at an advanced level of ability and technica…",
-      "salary_min": null,
-      "salary_max": null,
-      "salary_is_predicted": false,
-      "created": "2026-12-04T22:10:07Z",
-      "redirect_url": "https://www.adzuna.in/details/5989786317",
-      "category": "IT Jobs",
-      "contract_time": "full_time"
     },
     {
       "id": "5993356835",
@@ -1178,44 +1176,6 @@
       "contract_time": null
     },
     {
-      "id": "5996255177",
-      "title": "Salesforce Data & Reporting Analyst",
-      "company": "Cushman & Wakefield",
-      "location": "Bangalore, Karnataka",
-      "location_area": [
-        "India",
-        "Karnataka",
-        "Bangalore"
-      ],
-      "description": "Job Title Salesforce Data & Reporting Analyst Job Description Summary The Salesforce Data & Reporting Lead will operate within the Global Enterprise Delivery & CRM team. This role is responsible for the end-to-end delivery of Salesforce data, reporting, and analytics across the EMEA region, ensuring business and project requirements are met in line with global standards. The role will work closely with the Product Owners, Data & Analytics teams and regional business stakeholders to ensure the o…",
-      "salary_min": null,
-      "salary_max": null,
-      "salary_is_predicted": false,
-      "created": "2026-12-09T22:16:01Z",
-      "redirect_url": "https://www.adzuna.in/details/5996255177",
-      "category": "IT Jobs",
-      "contract_time": "full_time"
-    },
-    {
-      "id": "5988271203",
-      "title": "Senior Data Governance Analyst",
-      "company": "Finastra Technology",
-      "location": "Bangalore, Karnataka",
-      "location_area": [
-        "India",
-        "Karnataka",
-        "Bangalore"
-      ],
-      "description": "Who are we? At Finastra, we’re a global leader in financial services software, dedicated to expanding access to financial services and shaping what’s next for the industry. Our technology powers mission‑critical solutions across Lending, Payments and Universal Banking, supporting over 7,000 customers, including 80% of the world’s top 50 banks, in more than 110 countries. Who we are? At Finastra, we’re a global leader in financial services software, dedicated to expanding access to financial ser…",
-      "salary_min": null,
-      "salary_max": null,
-      "salary_is_predicted": false,
-      "created": "2026-12-03T22:12:52Z",
-      "redirect_url": "https://www.adzuna.in/details/5988271203",
-      "category": "IT Jobs",
-      "contract_time": "full_time"
-    },
-    {
       "id": "5984919007",
       "title": "Product Development Data Analyst and Client Reporting Specialist, Assistant Vice President",
       "company": "State Street",
@@ -1231,63 +1191,6 @@
       "salary_is_predicted": false,
       "created": "2026-12-01T22:41:19Z",
       "redirect_url": "https://www.adzuna.in/details/5984919007",
-      "category": "IT Jobs",
-      "contract_time": "full_time"
-    },
-    {
-      "id": "5985833675",
-      "title": "Data Science Analyst - Cigna Healthcare",
-      "company": "The Cigna Group",
-      "location": "Bangalore, Karnataka",
-      "location_area": [
-        "India",
-        "Karnataka",
-        "Bangalore"
-      ],
-      "description": "Data Science Analyst Job Objective We are seeking a data-driven and analytically minded professional to join the Data Science and AI Engineering team within International Health, Cigna Healthcare. Our team designs and delivers high-impact descriptive, predictive, and emerging AI-enabled analytics to address complex challenges across global and local healthcare markets. This role is primarily aligned to the Provider domain, supporting insights related to healthcare providers such as hospitals, p…",
-      "salary_min": null,
-      "salary_max": null,
-      "salary_is_predicted": false,
-      "created": "2026-12-02T12:45:09Z",
-      "redirect_url": "https://www.adzuna.in/details/5985833675",
-      "category": "IT Jobs",
-      "contract_time": null
-    },
-    {
-      "id": "5965395340",
-      "title": "Sr. Data Research Analyst II",
-      "company": "RELX INC",
-      "location": "Bangalore, Karnataka",
-      "location_area": [
-        "India",
-        "Karnataka",
-        "Bangalore"
-      ],
-      "description": "India-Bengaluru (Helios Business Park) Gurgaon Chennai Full time R120501 Senior Data Research Analyst II As a Data Discovery and Enrichment Expert II, you will operate at the intersection of data, AI, and domain knowledge. You will take ownership of complex data initiatives end-to-end, contribute to shaping how the team leverages AI and data science methods, and work closely with product and customer stakeholders to drive meaningful outcomes. This role is for someone with an execution mindset w…",
-      "salary_min": null,
-      "salary_max": null,
-      "salary_is_predicted": false,
-      "created": "2026-11-14T12:32:14Z",
-      "redirect_url": "https://www.adzuna.in/details/5965395340",
-      "category": "IT Jobs",
-      "contract_time": null
-    },
-    {
-      "id": "5978647204",
-      "title": "Analyst - Data Engineer",
-      "company": "AstraZeneca",
-      "location": "Bangalore, Karnataka",
-      "location_area": [
-        "India",
-        "Karnataka",
-        "Bangalore"
-      ],
-      "description": "Job Title: Analyst - Data Engineer Grade : C3 Shift: 2 pm to 11 pm IST Role: Individual contributor role. Location: Manyata Tech Park, Bangalore. Introduction to role: Are you ready to dive into the world of commercial analytics and make a real impact? Data Engineer or MLOps & AI Engineer is an incredible opportunity within the Data Science & Advanced Analytics team to support the transformation of AI/ML for Alexion’s Rare Disease Unit by crafting, developing, and fielding data science solution…",
-      "salary_min": null,
-      "salary_max": null,
-      "salary_is_predicted": false,
-      "created": "2026-11-25T22:34:38Z",
-      "redirect_url": "https://www.adzuna.in/details/5978647204",
       "category": "IT Jobs",
       "contract_time": "full_time"
     }

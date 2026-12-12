@@ -34,6 +34,8 @@ def _parser() -> argparse.ArgumentParser:
                         help="answer to a clarifying question, in order (repeatable)")
     parser.add_argument("--thread-id", help="letters, digits, '-' or '_'; generated if omitted")
     parser.add_argument("--out", default="reports", help="report folder (default: reports)")
+    parser.add_argument("--overwrite", action="store_true",
+                        help="replace an existing report with the same thread id")
     parser.add_argument("--cached-only", action="store_true",
                         help="use cached job data only; never call Adzuna")
     return parser
@@ -46,6 +48,7 @@ def _write_reports(folder: pathlib.Path, state: dict, thread_id: str, markdown: 
         "thread_id": thread_id,
         "llm_calls_made": state.get("llm_calls_made", 0),
         "api_calls_made": state.get("api_calls_made", 0),
+        "data_retrieved_at": state.get("retrieved_at", []),
         "analysis": analysis.model_dump(mode="json") if analysis else None,
         "postings": [p.model_dump(mode="json") for p in state.get("postings", [])],
     }
@@ -69,6 +72,9 @@ def main(
     thread_id = args.thread_id or new_thread_id()
     if not re.fullmatch(r"[A-Za-z0-9_-]{1,64}", thread_id):
         out("Invalid --thread-id: use letters, digits, '-' or '_'.")
+        return 2
+    if (pathlib.Path(args.out) / thread_id / "brief.json").exists() and not args.overwrite:
+        out(f"A report for thread '{thread_id}' exists. Use another --thread-id or --overwrite.")
         return 2
     try:
         request = (args.request if args.request is not None else ask("Hiring request: ")).strip()

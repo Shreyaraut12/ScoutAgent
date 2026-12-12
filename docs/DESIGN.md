@@ -205,6 +205,13 @@ with Low confidence — the agent never invents a median, count, or evidence.
 - **ADR-16** Posting-date range: 30 days by default, widened to 90 then 180 within the 2 retries; a range the user states is never widened. Undated or older postings are excluded, in Python.
 - **ADR-17** The model never writes numbers. Its interpretation gets only skills found in ≥10% of postings, is rejected if it contains quantities, rankings, trends, pay or supply claims, and is labelled unverified.
 - **ADR-18** Every posting's skills are read: batch size grows with the result set (≤30) to fit the call budget; anything unread is stated in the Summary. With no calls left to read an answer, the graph stops instead of asking.
+- **ADR-19** A title must contain the role as a phrase (or inverted: "Analyst - Data"); a synonym may add only neutral words; every word of the model's role must come from the user.
+- **ADR-20** The country must agree with the written place or be named by the user; the model alone never decides it.
+- **ADR-21** Date eligibility is an exact timezone-aware comparison; unsupported date wording is asked about, never replaced by the default; the latest statement wins.
+- **ADR-22** The outlook's demand measure is the first query's match count, stored as the baseline.
+- **ADR-23** Salary confidence drops one level when one employer supplies ≥50% or two ≥75%.
+- **ADR-24** Cache entries carry a retrieval time and expire after 24 h; cached-only replay uses any age and says so. Total quota is reserved under a cross-process file lock.
+- **ADR-25** `floor_postings` is the stopping criterion; `target_postings` is informational.
 
 ---
 

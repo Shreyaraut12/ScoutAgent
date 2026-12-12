@@ -15,7 +15,8 @@ from scout.nodes.deps import Deps
 from scout.state import ScoutState
 from scout.tools.adzuna import make_search_jobs_tool
 
-BLOCKING_ERRORS = {"quota_exhausted", "auth_failed", "run_budget", "total_budget", "missing_keys"}
+BLOCKING_ERRORS = {"quota_exhausted", "auth_failed", "run_budget", "total_budget", "missing_keys",
+                   "cache_error"}
 
 
 def query_key(what: str, page: int, days: int) -> str:
@@ -111,13 +112,27 @@ def fetch_postings(state: ScoutState, deps: Deps) -> dict:
     unique, seen = dedupe(recent, state.get("seen_ids", set()))
     kept, dropped = filter_relevant(unique, state["parsed"], plan.title_variants)
     counts = dict(state.get("query_match_counts", {}))
+    if (result.match_count is not None and "baseline" not in state and page == 1
+            and what == plan.title_variants[0] and days == plan.max_days_old):
+        update["baseline"] = (count_key(what, days), result.match_count)
+    fetched = list(state.get("retrieved_at", []))
+    if result.retrieved_at and result.retrieved_at not in fetched:
+        fetched.append(result.retrieved_at)
+    update["retrieved_at"] = fetched
     if result.match_count is not None:
         counts.setdefault(count_key(what, days), result.match_count)
     notes.append(
-        f"Searched {label} ({chosen_by}) from {'cache' if result.from_cache else 'live'} data: "
+        f"Searched {label} ({chosen_by}) from {'cache' if result.from_cache else 'live'} data "
+        f"retrieved {(result.retrieved_at or 'at an unknown time')[:10]}: "
         f"{len(result.postings)} returned, {len(kept)} new relevant, {dropped} irrelevant, "
         f"{len(stale)} outside the date range."
     )
+    if result.stale:
+        notes.append(f"Cached data for '{what}' is older than {deps.config.cache_ttl_hours} hours "
+                     f"(retrieved {result.retrieved_at[:10]}): newer postings are missing and match "
+                     "counts date from then.")
+    if result.cache_failed:
+        notes.append("Search results could not be saved to the local cache.")
     update.update(
         postings=state.get("postings", []) + kept,
         seen_ids=seen,

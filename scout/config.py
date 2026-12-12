@@ -38,6 +38,7 @@ class Config:
     skill_batch_size: int = 15      # postings per skill-extraction LLM call
     max_days_old: int = 30          # default posting-date range
     widened_days: tuple = (90, 180)  # date-broadening steps, if the user set no range
+    cache_ttl_hours: int = 24       # older cached searches are refetched (not in --cached-only)
     # ── confidence thresholds (postings behind a claim) ──
     conf_high: int = 30
     conf_medium: int = 10
@@ -62,6 +63,7 @@ class Config:
             results_per_page=_int_env("SCOUT_RPP", 50),
             skill_batch_size=_int_env("SCOUT_SKILL_BATCH", 15),
             max_days_old=_int_env("SCOUT_MAX_DAYS_OLD", 30),
+            cache_ttl_hours=_int_env("SCOUT_CACHE_TTL_HOURS", 24),
             conf_high=_int_env("SCOUT_CONF_HIGH", 30),
             conf_medium=_int_env("SCOUT_CONF_MEDIUM", 10),
             outlook_demand_medium=_int_env("SCOUT_DEMAND_MEDIUM", 100),
