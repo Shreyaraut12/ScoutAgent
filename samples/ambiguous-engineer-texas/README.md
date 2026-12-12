@@ -22,7 +22,15 @@ python -m scout.cli "Engineer, Texas" --cached-only --thread-id demo-ambiguous
 - Nothing was mocked or edited by hand.
 
 ## Known gap in this run
-Skills were read from only 15 of 44 postings, so it lists no top skills: the fallback model often returns no structured output. The brief states this itself. Salary, employer, age and outlook figures do not depend on the model. A second attempt gave the same coverage.
+Skills were read from only 15 of 44 postings, and none were found in those, so it lists no top
+skills. The brief states the partial coverage itself. Salary, employer, age and outlook figures do not
+depend on the model, and they match `evidence.json`.
+
+Provider limitation (Groq free tier): the primary model had used its 200,000 tokens for the day
+(HTTP 429, logged in a separate run on the same day). This run therefore used the fallback model for
+every call. In that logged run the fallback sometimes answered `tool_use_failed` ("model did not call
+a tool") instead of structured output; this sample run did not log its own errors. A second attempt
+on the fallback gave the same coverage, and no further retries were made.
 
 ## Files
 `brief.md`, `brief.json`, `evidence.json`, `console.txt`.

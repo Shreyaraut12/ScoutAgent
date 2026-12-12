@@ -1,6 +1,6 @@
 # PROGRESS — development handover
 
-_Last updated: after the independent review remediation; backend development stopped (committed locally, not pushed). Next: write-up + demo. Keep current after each major module._
+_Last updated: after the independent review remediation; backend development stopped (committed locally, not pushed). Next: Streamlit + deployment. Keep current after each major module._
 
 ## Current status
 Feasibility done; data/config/LLM foundation, Adzuna tool, analysis, nodes and graph built and tested. The graph runs end to end; the CLI works end to end.
@@ -25,8 +25,8 @@ Single LangGraph `StateGraph`; deterministic graph + LLM-in-nodes; Python owns a
 per-metric confidence; demand-side-only outlook; CLI-first (UI/deploy gated, last).
 
 ## Remaining tasks (priority order)
-1. 1-page write-up (from DESIGN) + demo recording.
-2. (Gated, not started) Streamlit pause UI → deploy.
+1. Streamlit pause UI, then deployment.
+2. 1-page write-up (from DESIGN) + demo recording.
 
 ## Known limitations / open issues
 - Adzuna works; 25 test calls in total.
@@ -81,5 +81,8 @@ Adzuna call since these changes (client covered by fake HTTP only); `--help` nee
 - LLM budget 16 per run; Groq free tier: 8,000 tokens/minute and 200,000/day on the primary model.
 
 ## Exact next task
-First, when the primary model's daily quota has reset: regenerate `samples/ambiguous-engineer-texas` (skills read for only 15 of 44 postings, on the fallback model). Then:
-User reviews the remediation. Then the one-page write-up and demo recording. Streamlit is not started.
+Streamlit pause UI (show the `interrupt()` questions, resume the same thread), then deployment. No
+further backend enhancements. After that: one-page write-up and demo recording.
+
+Optional, no code change: rerun `samples/ambiguous-engineer-texas` on the primary model once its
+daily quota allows (current sample: skills read for 15 of 44 postings, fallback model).
