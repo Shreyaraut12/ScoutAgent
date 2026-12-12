@@ -1,9 +1,9 @@
 # PROGRESS — development handover
 
-_Last updated: after Module 4 (committed locally, not pushed). Next: Module 5. Keep current after each major module._
+_Last updated: after Modules 5 and 6 (committed locally, not pushed). Next: Module 7 (CLI). Keep current after each major module._
 
 ## Current status
-Feasibility done; data/config/LLM foundation, Adzuna tool and analysis functions built and tested. No end-to-end graph yet.
+Feasibility done; data/config/LLM foundation, Adzuna tool, analysis, nodes and graph built and tested. The graph runs end to end; there is no CLI yet.
 
 ## Completed modules & tests
 - **Feasibility spike** (`spikes/feasibility.py`, throwaway) — all 8 checks PASS. Adzuna + Groq verified.
@@ -12,7 +12,10 @@ Feasibility done; data/config/LLM foundation, Adzuna tool and analysis functions
 - **Module 2b — `scout/llm.py`** — `make_llm()` (Groq primary/fallback) + `safe_structured_invoke()` (fallback-on-malformed → None, never fabricates).
 - **Module 3 — `scout/tools/adzuna.py`** — `AdzunaClient` (behind `JobSearchProvider` protocol) + `make_search_jobs_tool()`; disk cache `.cache/adzuna/`, per-run and cross-run budgets, one retry, sanitized responses.
 - **Module 4 — `scout/analysis/*`** — `dedup`, `relevance`, `salary`, `skills`, `confidence`, `demand` (employers, recency), `outlook`. Pure Python.
-- **Tests: 97 passing** (`pytest tests/ -q`), all offline (no API/quota used).
+- **Module 5 — `scout/nodes/*`** — intake, clarify + revalidate, plan, fetch (model tool call), broaden, analyse, write + stop_gracefully + `render_markdown`.
+- **Module 6 — `scout/graph.py`** — typed StateGraph, conditional edges, `interrupt()`/`Command(resume=)`, `MemorySaver`; `start` / `resume` / `pending_questions` / `new_thread_id`.
+- **Tests: 125 passing** (`pytest tests/ -q`), all offline (scripted LLM, fake HTTP).
+- **Manual run (real Groq, cached Adzuna, live Adzuna disabled):** "Data Analyst, Bangalore" (no pause, 50 postings) and "Engineer, Texas" (2 pauses, 46 postings) both produced full briefs.
 
 ## Approved architecture (see docs/DESIGN.md for full ADRs)
 Single LangGraph `StateGraph`; deterministic graph + LLM-in-nodes; Python owns all math; HITL via
@@ -20,13 +23,11 @@ Single LangGraph `StateGraph`; deterministic graph + LLM-in-nodes; Python owns a
 per-metric confidence; demand-side-only outlook; CLI-first (UI/deploy gated, last).
 
 ## Remaining tasks (priority order)
-1. **Module 5 — nodes** — intake, clarify+revalidate, stop_gracefully, plan, fetch, broaden, analyse, write.
-2. **Module 6 — `scout/graph.py`** — wire StateGraph, 2 conditional edges, interrupt, MemorySaver.
-3. **Module 7 — `scout/cli.py`** — entry; load `.env`; pause/resume loop.
-4. End-to-end: clear ("Data Analyst, Bangalore") + ambiguous ("Engineer, Texas") → 2 runs in `samples/`.
-5. Edge-case hardening (>200 batch, niche, vague answer, 429/timeout, empty).
-6. README + 1-page write-up (from DESIGN) + demo recording.
-7. (Gated, optional) Streamlit pause UI → deploy.
+1. **Module 7 — `scout/cli.py`** — entry; load `.env`; pause/resume loop over `scout.graph`.
+2. Save the 2 sample runs (clear + ambiguous) in `samples/`.
+3. Edge-case hardening (>200 batch, niche, 429/timeout on real runs).
+4. README + 1-page write-up (from DESIGN) + demo recording.
+5. (Gated, not started) Streamlit pause UI → deploy.
 
 ## Known limitations / open issues
 - Adzuna account PENDING ACTIVATION; only 25 test calls total.
@@ -47,15 +48,20 @@ Already cached (free): `data analyst`/`Bangalore`/`in` and `engineer`/`Texas`/`u
 - Descriptions are Adzuna snippets (truncated), so skill counts will be a lower bound.
 - `utm_*` params are stripped from `redirect_url` (they carry the app id). Old `spikes/_out/` files still contain it: keep them uncommitted.
 
-## Module 4 notes for Module 5
-- Order: `dedupe` → `filter_relevant(postings, role, title_variants)` → `salary_stats(kept, currency)`; add the dropped count to `dropped_irrelevant`. Currency must be set from the country (INR, USD, ...).
-- Relevance is strict: all role/variant words in the title, all location parts in the posting's places. Regions Adzuna does not name (e.g. "Delhi NCR") match nothing: report that, never widen.
-- `Posting.location_area` added (US locations often omit the state). `salary_is_predicted` now defaults to True (unknown source).
-- `HiringOutlook.label` is `None` when there is no evidence: render as "not available". Confidence is capped at Medium.
-- Outlook thresholds (100 / 1000 matches, 14 days) are judgement calls, env-configurable; state them in the write-up. Pass `query_match_counts` with the original query first.
-- `merge_skills` / `skill_evidence` take `(posting_id, skills)` pairs plus the analysed ids.
-- Cached India sample is old (median posting age 442 days on 2026-12-12): surface posting age in run notes.
+## Module 5/6 behaviour (include in the write-up)
+- Intake discards any role or location the user did not type; country names are mapped to codes.
+- Clarification: at most 2 asks. A missing role/location then stops honestly; a still-broad role ("Engineer") is searched with a note.
+- Tool calls outside the approved title/location/country are replaced with the approved values.
+- Title variants must keep the role's qualifiers, so they are few; broadening is variants, then page 2 (max 2).
+- No date filter is set (`max_days_old=None`) so cached samples are reused; stale postings are flagged.
+- LLM summary is replaced by a template if it contains a number Python did not compute. Skills must appear in the posting text.
+- `langgraph` 1.3 installed; `requirements.txt` added.
+
+## Known quality gaps
+- Skill lists are weak for broad roles (e.g. "ai-powered", "software" for Engineer); snippets are truncated.
+- ChatGroq's own HTTP retries are not counted in `llm_calls_made`.
+- A country-wide search sends the country name as Adzuna `where`; untested live.
+- "Software Engineer, Texas" is not cached: that sample needs a live Adzuna call.
 
 ## Exact next task
-Implement the nodes (DESIGN §4): intake, clarify + revalidate, stop_gracefully, plan, fetch, broaden,
-analyse, write — with a mocked LLM and cached/mocked fetch in tests.
+Implement `scout/cli.py` (load `.env`, `build_graph`, `start`/`resume` loop, print `render_markdown`, save JSON).

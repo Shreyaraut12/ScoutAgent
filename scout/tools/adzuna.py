@@ -257,10 +257,10 @@ def _write_json(path: pathlib.Path, data: dict) -> None:
 
 # ── LangChain tool ──────────────────────────────────────────────────────────
 def make_search_jobs_tool(
-    provider: JobSearchProvider, max_days_old: Optional[int] = None
+    provider: JobSearchProvider, max_days_old: Optional[int] = None, page: int = 1
 ) -> BaseTool:
     """Build the model-facing tool. The model picks what/where/country; the date
-    window comes from the search plan, not from the model. Invoked with a tool
+    window and page come from the search plan, not from the model. Invoked with a tool
     call, it returns a ToolMessage whose `.artifact` is the full SearchResult."""
 
     @tool(response_format="content_and_artifact")
@@ -272,7 +272,7 @@ def make_search_jobs_tool(
             where: city or region exactly as approved by the user.
             country: 2-letter Adzuna country code, e.g. "in", "us", "gb".
         """
-        result = provider.search(what, where, country, max_days_old=max_days_old)
+        result = provider.search(what, where, country, max_days_old=max_days_old, page=page)
         query = f"'{what}' in '{where}' ({country})"
         if result.error:
             return f"Search failed for {query}: {result.error}. No postings returned.", result

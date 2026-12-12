@@ -64,6 +64,27 @@ def _posting_places(posting: Posting) -> set[str]:
     return {_place(n) for n in names} - {""}
 
 
+def same_place(a: str, b: str) -> bool:
+    return bool(_place(a)) and _place(a) == _place(b)
+
+
+def mentions_place(text: str, location: str) -> bool:
+    """True if every part of `location` was written in `text`, allowing city and
+    country aliases and upper-case US state codes ("TX")."""
+    spoken = " " + " ".join(re.findall(r"\w+", text.lower())) + " "
+    parts = [p for p in location.split(",") if _place(p)]
+    for part in parts:
+        name = _place(part)
+        spellings = {name, " ".join(re.findall(r"\w+", part.lower()))}
+        spellings |= {alias for alias, full in _PLACE_ALIASES.items() if full == name}
+        spellings |= {_US_STATES[name]} if name in _US_STATES else set()
+        codes = [code.upper() for code, full in _US_STATES.items() if full == name]
+        if not (any(f" {s} " in spoken for s in spellings)
+                or any(re.search(rf"\b{code}\b", text) for code in codes)):
+            return False
+    return bool(parts)
+
+
 def filter_relevant(
     postings: Iterable[Posting], role: RoleQuery, title_variants: Iterable[str] = ()
 ) -> tuple[list[Posting], int]:

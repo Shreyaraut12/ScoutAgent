@@ -187,6 +187,9 @@ class ScoutState(TypedDict, total=False):
     clarify_rounds: int
     unresolved: bool
     search_plan: SearchPlan
+    next_query: list                      # [title, page] the fetch node runs next
+    searched: list[str]                   # query keys already run
+    fetch_blocked: str                    # error that stops further searching
     postings: list[Posting]
     seen_ids: set[str]
     query_match_counts: dict[str, int]
