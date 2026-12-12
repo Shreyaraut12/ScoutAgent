@@ -55,7 +55,7 @@ START → intake ─(needs_clarification?)─no───────────
                                                              (enough unique+relevant?)
                                                    too few & retries<2 │   │ enough OR retries used up
                                                               ▼        │   ▼
-                                                   broaden (title/date)┘  analyse (batched skills + Python stats)
+                                          broaden (title/page/date range)┘  analyse (batched skills + Python stats)
                                                    → back to fetch           │
                                                                              ▼
                                                                         write_brief → END
@@ -114,15 +114,17 @@ one call**. Mixing them is fragile; separate nodes are more reliable and easier 
 | clarify | `nodes/clarify.py` | `interrupt()` with questions; merge answers; `clarify_rounds++` | — |
 | revalidate | `nodes/clarify.py` | recheck request; set `needs_clarification` / `unresolved` | structured out |
 | stop_gracefully | `nodes/write.py` | honest "insufficient info" brief (no fabrication) | — |
-| plan_search | `nodes/plan.py` | build `SearchPlan` (title variants, dates, target_n) | structured out |
+| plan_search | `nodes/plan.py` | build `SearchPlan` (title variants, posting-date range, target_n) | structured out |
 | fetch_postings | `nodes/fetch.py` | model drives `search_jobs`; dedupe; relevance filter; cap calls | tool calling |
-| broaden | `nodes/broaden.py` | relax title/date (**never location**); `retry_count++` | — |
+| broaden | `nodes/broaden.py` | another title / next page, then a wider date range (**never location**); ≤2 | — |
 | analyse | `nodes/analyse.py` | batch postings; LLM extracts skills; Python stats | structured out |
-| write_brief | `nodes/write.py` | LLM writes prose; Python assembles `MarketBrief` | structured out |
+| write_brief | `nodes/write.py` | Python writes every quantitative statement; LLM adds an optional qualitative reading | structured out |
 
 **Pure-Python modules (no LLM, unit-tested):**
 - `config.py` — **configurable** budgets (env-overridable): `MAX_API_CALLS`, `MAX_LLM_CALLS`, `ENOUGH`, `FLOOR`, thresholds.
 - `tools/adzuna.py` — `@tool search_jobs(...)` + cached client; **provider-modular**; flags cache vs live.
+- `analysis/geography.py` — `resolve_location(texts, location, role)`: scope from the user's words; detects several markets.
+- `analysis/dates.py` — `requested_max_days(text)`, `split_by_age(postings, days, now)`.
 - `analysis/dedup.py` — `dedupe(postings, seen_ids)` by Adzuna `id`.
 - `analysis/relevance.py` — `filter_relevant(postings, role)` — **separate from dedupe** (refinement 3).
 - `analysis/salary.py` — `salary_stats(postings)` (disclosed, non-predicted; median + IQR; disclosure rate).
@@ -165,8 +167,10 @@ All statistics are computed over **unique, relevant postings actually analysed**
 |---|---|
 | Adzuna timeout / 5xx | per-call retry w/ backoff, **retries counted in the budget** |
 | Adzuna 429 (quota) | stop live calls, continue with what we have, note it |
-| Too few postings | broaden (title/date) **≤2×**, then analyse what we have + say so |
-| Malformed LLM structured output | retry once → fallback model (`gpt-oss-20b`) → safe default + Low confidence |
+| Too few postings | broaden **≤2×** (title or next page, then date range), then analyse what we have + say so |
+| Malformed LLM structured output | retry once → fallback model (`gpt-oss-20b`) → safe default + Low confidence; every attempt counted |
+| LLM rate limit (429) | wait as told (≤30 s), one retry per model, counted |
+| Several locations requested | ask which single market; never choose |
 | Vague clarify answer | `revalidate`; re-ask ≤1; if unsearchable → `stop_gracefully` (no invented role) |
 | Empty / niche | valid brief saying "insufficient data"; **never fabricate numbers** (refinement 9) |
 | Prompt injection in job text | treat JD as **data**, delimited; ignore embedded instructions |
@@ -197,6 +201,9 @@ with Low confidence — the agent never invents a median, count, or evidence.
 - **ADR-12** Adzuna responses cached + sanitized fixtures — protect 25-call quota.
 - **ADR-13** Honest fallbacks — never fabricate missing statistics or evidence.
 - **ADR-14** Relevance filtering is a **separate step** from deduplication.
+- **ADR-15** Geographic scope is read from the user's text: narrower comma parts are kept; alternatives (or/and//) are asked about.
+- **ADR-16** Posting-date range: 30 days by default, widened to 90 then 180 within the 2 retries; a range the user states is never widened. Undated or older postings are excluded, in Python.
+- **ADR-17** The model never writes numbers. Its interpretation gets only skills found in ≥10% of postings, is rejected if it contains quantities, rankings, trends, pay or supply claims, and is labelled unverified.
 
 ---
 

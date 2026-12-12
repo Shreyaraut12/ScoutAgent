@@ -27,7 +27,7 @@ def revalidate(state: ScoutState, deps: Deps) -> dict:
     previous = state["parsed"]
     notes = list(state.get("run_notes", []))
     used = state.get("llm_calls_made", 0)
-    user_text = "\n".join([state["raw_request"], *answers])
+    texts = [*reversed(answers), state["raw_request"]]
 
     parsed = None
     if answers:
@@ -42,7 +42,7 @@ def revalidate(state: ScoutState, deps: Deps) -> dict:
     known = previous.model_dump(include={"role", "location", "country", "seniority", "remote"})
     if parsed is not None:
         known.update({k: v for k, v in parsed.model_dump().items() if v is not None and v != ""})
-    query, questions = accept(ParsedRequest(**known), user_text)
+    query, questions = accept(ParsedRequest(**known), texts)
 
     exhausted = state.get("clarify_rounds", 0) > deps.config.max_clarify_rounds
     unresolved = exhausted and bool(query.missing_essentials())

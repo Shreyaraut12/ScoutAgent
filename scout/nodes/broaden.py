@@ -6,33 +6,48 @@ from typing import Optional
 
 from scout.config import Config
 from scout.nodes.deps import Deps
-from scout.nodes.fetch import query_key
+from scout.nodes.fetch import count_key, query_key
 from scout.state import ScoutState
 
 MAX_BROADEN = 2  # hard ceiling; config can only lower it
 
 
 def next_broader_query(state: ScoutState, config: Config) -> Optional[list]:
-    """[title, page] still worth trying, or None when broadening must stop."""
-    limit = min(config.max_broaden, MAX_BROADEN)
-    if state.get("fetch_blocked") or state.get("retry_count", 0) >= limit:
+    """[title, page, days] still worth trying, or None when broadening must stop.
+
+    First try more of the same range (another title, then the next page); the last
+    retry is kept for widening the dates, unless the user fixed the range."""
+    retries = state.get("retry_count", 0)
+    if state.get("fetch_blocked") or retries >= min(config.max_broaden, MAX_BROADEN):
         return None
     searched = set(state.get("searched", []))
-    role, *variants = state["search_plan"].title_variants
-    for title in variants:
-        if query_key(title, 1) not in searched:
-            return [title, 1]
-    has_more = state.get("query_match_counts", {}).get(role, 0) > config.results_per_page
-    if has_more and query_key(role, 2) not in searched:
-        return [role, 2]
-    return None
+    plan, days = state["search_plan"], state["date_window"]
+    role, *variants = plan.title_variants
+
+    same_range = next(
+        ([t, 1, days] for t in variants if query_key(t, 1, days) not in searched), None)
+    total = state.get("query_match_counts", {}).get(count_key(role, days), 0)
+    if not same_range and total > config.results_per_page and query_key(role, 2, days) not in searched:
+        same_range = [role, 2, days]
+    wider = None if plan.date_range_fixed else next(
+        (d for d in config.widened_days if d > days), None)
+
+    if wider and (retries >= 1 or not same_range):
+        return [role, 1, wider]
+    return same_range
 
 
 def broaden(state: ScoutState, deps: Deps) -> dict:
-    what, page = next_broader_query(state, deps.config)
+    what, page, days = next_broader_query(state, deps.config)
     attempt = state.get("retry_count", 0) + 1
-    how = "the next page of results" if page > 1 else f"the title '{what}'"
-    note = (f"Broadened search (attempt {attempt} of {MAX_BROADEN}) with {how}: only "
-            f"{len(state.get('postings', []))} relevant postings. Location unchanged.")
-    return {"next_query": [what, page], "retry_count": attempt,
+    found = len(state.get("postings", []))
+    if days > state["date_window"]:
+        how = f"Widened the date range to the last {days} days"
+    elif page > 1:
+        how = "Broadened to the next page of results"
+    else:
+        how = f"Broadened to the title '{what}'"
+    note = (f"{how} (attempt {attempt} of {MAX_BROADEN}): only {found} relevant postings. "
+            "Location unchanged.")
+    return {"next_query": [what, page, days], "date_window": days, "retry_count": attempt,
             "run_notes": state.get("run_notes", []) + [note]}

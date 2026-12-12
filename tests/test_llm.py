@@ -102,4 +102,4 @@ def test_repeated_rate_limit_moves_to_fallback_and_long_waits_are_capped():
 def test_other_errors_do_not_wait():
     out, models, waits = _invoke(ValueError("bad"), "ok")
 
-    assert (out, models, waits) == ("ok", ["primary", "fallback"], [])
+    assert (out, models, waits) == ("ok", ["primary", "primary"], [])

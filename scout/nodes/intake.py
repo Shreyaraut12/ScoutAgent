@@ -10,7 +10,8 @@ from typing import Optional
 
 from pydantic import BaseModel, Field
 
-from scout.analysis.relevance import full_location, mentions_place
+from scout.analysis.geography import resolve_location
+from scout.analysis.relevance import mentions_place
 from scout.nodes.deps import Deps
 from scout.state import RoleQuery, ScoutState
 from scout.tools.adzuna import COUNTRIES
@@ -41,6 +42,7 @@ _GENERIC_ROLES = {
 _VAGUE = {
     "", "idk", "i dont know", "i don t know", "dont know", "not sure", "any", "anything",
     "anywhere", "whatever", "no idea", "n a", "na", "none", "no preference", "you decide", "skip",
+    "both", "either", "all", "all of them",
 }
 
 
@@ -79,8 +81,10 @@ def _role_was_given(role: str, text: str) -> bool:
     )
 
 
-def accept(parsed: ParsedRequest, user_text: str) -> tuple[RoleQuery, list[str]]:
-    """Return (accepted request, clarifying questions)."""
+def accept(parsed: ParsedRequest, texts: list[str]) -> tuple[RoleQuery, list[str]]:
+    """`texts` is what the user said, newest first. Return (accepted request,
+    clarifying questions)."""
+    user_text = "\n".join(texts)
     role = (parsed.role or "").strip() or None
     location = (parsed.location or "").strip() or None
     country = country_code(parsed.country)
@@ -89,9 +93,10 @@ def accept(parsed: ParsedRequest, user_text: str) -> tuple[RoleQuery, list[str]]
         role = None
     if location and not mentions_place(user_text, location):
         location = None
+    several: list[str] = []
     if location:
-        location = full_location(user_text, location, role or "")
-    else:
+        location, several = resolve_location(texts, location, role or "")
+    if not location:
         country = None
 
     query = RoleQuery(role=role, location=location, country=country,
@@ -105,7 +110,12 @@ def accept(parsed: ParsedRequest, user_text: str) -> tuple[RoleQuery, list[str]]
             f"'{role}' is broad. Which kind (for example software, civil or sales)? "
             "Reply with the full job title."
         )
-    if not location:
+    if several:
+        questions.append(
+            f"You mentioned {' and '.join(several)}. Which single market should this search cover? "
+            "(Run a separate search for the others.)"
+        )
+    elif not location:
         questions.append("Which city, region or country should the search cover?")
     elif not country:
         questions.append(
@@ -125,7 +135,7 @@ def intake(state: ScoutState, deps: Deps) -> dict:
     notes = list(state.get("run_notes", []))
     if parsed is None:
         notes.append("The language model was unavailable while reading the request.")
-    query, questions = accept(parsed or ParsedRequest(), request)
+    query, questions = accept(parsed or ParsedRequest(), [request])
     return {
         "parsed": query, "questions": questions, "needs_clarification": bool(questions),
         "llm_calls_made": used, "run_notes": notes,

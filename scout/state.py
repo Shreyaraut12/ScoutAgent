@@ -58,6 +58,7 @@ class SearchPlan(BaseModel):
     location: str
     country: str
     max_days_old: Optional[int] = None
+    date_range_fixed: bool = False        # the user set it
     target_postings: int = 50
 
 
@@ -187,7 +188,9 @@ class ScoutState(TypedDict, total=False):
     clarify_rounds: int
     unresolved: bool
     search_plan: SearchPlan
-    next_query: list                      # [title, page] the fetch node runs next
+    next_query: list                      # [title, page, days] the fetch node runs next
+    date_window: int                      # widest posting-date range searched
+    stale_ids: set[str]                   # postings seen outside the range
     searched: list[str]                   # query keys already run
     fetch_blocked: str                    # error that stops further searching
     postings: list[Posting]

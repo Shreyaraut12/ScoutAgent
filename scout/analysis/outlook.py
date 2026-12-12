@@ -14,13 +14,13 @@ from scout.state import Analysis, Confidence, HiringOutlook, Outlook
 
 
 def outlook(analysis: Analysis, config: Config) -> HiringOutlook:
-    matches = next(iter(analysis.query_match_counts.values()), None)
+    query, matches = next(iter(analysis.query_match_counts.items()), (None, None))
     n = analysis.unique_postings_analysed
     if not n or matches is None:
         return HiringOutlook(label=None, reason="Hiring outlook not available: no evidence to assess.")
 
     score = (matches >= config.outlook_demand_medium) + (matches >= config.outlook_demand_high)
-    reason = f"{matches} search matches for the original query (not market size)"
+    reason = f"{matches} search matches for '{query}' (not market size)"
 
     age = analysis.recency_days_median
     if age is None:

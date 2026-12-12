@@ -15,28 +15,34 @@ from scout.nodes.deps import Deps
 from scout.state import Analysis, HiringOutlook, MarketBrief, Posting, Recommendation, ScoutState
 
 
-class BriefSummary(BaseModel):
-    """A short plain-English summary of the supplied facts."""
-    summary: str
+class Interpretation(BaseModel):
+    """A qualitative reading of the findings, with no quantities."""
+    interpretation: str
 
 
 SYSTEM = (
-    "Write a 2-3 sentence hiring-market summary using only the facts given. Copy numbers exactly; "
-    "add no number, unit conversion or claim about candidate supply."
+    "In one or two sentences, describe in words what kind of candidate employers appear to want, "
+    "based only on the listed skills. Do not use numbers, amounts, rankings, comparisons, pay, "
+    "trends or anything about candidate availability."
 )
-# Units and vague quantities are claims the number check cannot verify.
-_SCALE_WORDS = re.compile(
-    r"\b(lakhs?|crores?|hundreds?|thousands?|millions?|billions?|dozens?|majority|twice|"
-    r"doubl\w+|tripl\w+)\b|\d\s?[km]\b", re.I)
+# Python writes every quantitative statement. Anything that reads like a quantity,
+# a ranking, a trend or a supply claim is refused from the model.
+_NOT_QUALITATIVE = re.compile(
+    r"\d|%|\b(one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|"
+    r"fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty|forty|fifty|sixty|seventy|eighty|"
+    r"ninety|hundred|thousand|million|billion|lakh|crore|dozen|half|third|quarter|percent|majority|"
+    r"minority|most|many|few|several|numerous|twice|double[ds]?|triple[ds]?|first|second|"
+    r"more|less|fewer|than|highest|lowest|largest|biggest|leading|leads?|top|fastest|grow\w*|"
+    r"ris\w+|declin\w+|increas\w+|decreas\w+|shortage|scarc\w+|abundant|plentiful|supply|"
+    r"salar\w+|pay|paid)s?\b", re.I)
 
 
-def _numbers(text: str) -> set[str]:
-    return {n.replace(",", "").rstrip(".") for n in re.findall(r"\d[\d,]*(?:\.\d+)?", text)}
+# A skill named in only a few postings says nothing about "what employers want".
+MIN_SKILL_SHARE, MIN_COMMON_SKILLS = 0.10, 2
 
 
-def _faithful(summary: str, facts: str) -> bool:
-    return (bool(summary.strip()) and not _SCALE_WORDS.search(summary)
-            and _numbers(summary) <= _numbers(facts))
+def interpretation_is_qualitative(text: str) -> bool:
+    return bool(text.strip()) and not _NOT_QUALITATIVE.search(text)
 
 
 def _recommendation(state: ScoutState, analysis: Analysis, deps: Deps) -> Recommendation:
@@ -70,29 +76,45 @@ def _closing_notes(analysis: Analysis) -> list[str]:
     return notes
 
 
+def _summary(state: ScoutState, analysis: Analysis, label: str) -> str:
+    query, days = state["parsed"], state.get("date_window")
+    recent = f", posted within the last {days} days" if days else ""
+    pay = next((i.text for i in analysis.insights if i.text.startswith("Median disclosed")),
+               "Salary is not available.")
+    return (f"{analysis.unique_postings_analysed} unique postings matched '{query.role}' in "
+            f"{query.location}{recent}. {pay} Demand-side hiring outlook: {label}.")
+
+
 def write_brief(state: ScoutState, deps: Deps) -> dict:
     analysis, query = state["analysis"], state["parsed"]
     view = outlook(analysis, deps.config)
     used = state.get("llm_calls_made", 0)
     label = view.label.value if view.label else "not available"
+    notes = list(state.get("run_notes", []))
 
     if not analysis.unique_postings_analysed:
         summary = (f"No relevant postings were available for '{query.role}' in {query.location}, "
                    "so salary, skills and hiring outlook are not available.")
     else:
-        facts = "\n".join([f"Role: {query.role}. Location: {query.location}.",
-                           *(i.text for i in analysis.insights),
-                           f"Hiring outlook (demand only): {label}."])
-        written, used = deps.structured(BriefSummary, [("system", SYSTEM), ("human", facts)], used)
-        if written and _faithful(written.summary, facts):
-            summary = written.summary
+        summary = _summary(state, analysis, label)
+        needed = max(2, MIN_SKILL_SHARE * analysis.unique_postings_analysed)
+        skills = [s.name for s in analysis.skills[:8]
+                  if s.count >= needed and not any(c.isdigit() for c in s.name)]
+        if len(skills) < MIN_COMMON_SKILLS:
+            notes.append("No model interpretation was added: the named skills are too scattered "
+                         "to generalise from.")
         else:
-            pay = next((i.text for i in analysis.insights if i.text.startswith("Median disclosed")),
-                       "Salary is not available.")
-            summary = (f"{analysis.unique_postings_analysed} unique postings matched '{query.role}' "
-                       f"in {query.location}. {pay} Demand-side hiring outlook: {label}.")
+            prompt = (f"Role: {query.role}\nSkills named in postings: {', '.join(skills)}")
+            prompt = re.sub(r"\d+", "", prompt)
+            written, used = deps.structured(
+                Interpretation, [("system", SYSTEM), ("human", prompt)], used)
+            if written and interpretation_is_qualitative(written.interpretation):
+                summary += f" Model interpretation (not verified): {written.interpretation.strip()}"
+            else:
+                notes.append("No model interpretation was added (unavailable, or it contained "
+                             "claims that cannot be checked).")
 
-    notes = state.get("run_notes", []) + _closing_notes(analysis)
+    notes += _closing_notes(analysis)
     brief = MarketBrief(
         summary=summary, insights=analysis.insights,
         recommendations=_recommendation(state, analysis, deps),

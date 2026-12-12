@@ -83,7 +83,7 @@ class FakeLLM:
                 if schema.__name__ == "SkillBatch":
                     ids = [line.split()[1] for line in text.splitlines() if line.startswith("### ")]
                     return schema(postings=[{"posting_id": i, "skills": llm.skills} for i in ids])
-                return schema(summary=llm.summary)
+                return schema(**{next(iter(schema.model_fields)): llm.summary})
 
         return Structured()
 
@@ -268,8 +268,8 @@ def test_broadening_runs_at_most_twice_and_never_changes_location(make_graph):
     http = FakeAdzuna({("data analyst", 1): rows(1)})
     state = start(make_graph(llm, http, floor_postings=10, max_broaden=5), CLEAR_TEXT, "t9")
 
-    assert [c["what"] for c in http.calls] == [
-        "Data Analyst", "Data Analytics Analyst", "Data Reporting Analyst"
+    assert [(c["what"], c["max_days_old"]) for c in http.calls] == [
+        ("Data Analyst", 30), ("Data Analytics Analyst", 30), ("Data Analyst", 90)
     ]
     assert {c["where"] for c in http.calls} == {"Bangalore"}
     assert state["retry_count"] == 2
@@ -283,8 +283,9 @@ def test_variants_that_change_the_role_are_rejected(make_graph):
     state = start(make_graph(llm, http, floor_postings=10), CLEAR_TEXT, "t10")
 
     assert state["search_plan"].title_variants == ["Data Analyst"]
-    # the only way left to widen is the next page of the same query
-    assert [(c["what"], c["page"]) for c in http.calls] == [("Data Analyst", 1), ("Data Analyst", 2)]
+    # next page of the same query, then a wider date range
+    assert [(c["what"], c["page"], c["max_days_old"]) for c in http.calls] == [
+        ("Data Analyst", 1, 30), ("Data Analyst", 2, 30), ("Data Analyst", 1, 90)]
 
 
 def test_duplicates_across_searches_and_irrelevant_titles_are_removed(make_graph):
@@ -338,18 +339,6 @@ def test_job_titles_are_not_reported_as_skills(make_graph):
     assert [s.name for s in state["analysis"].skills] == ["sql"]
 
 
-@pytest.mark.parametrize(
-    "summary,kept",
-    [("Demand looks steady across 3 postings.", True),
-     ("There are 90,000 openings and pay is 25 lakh.", False)],
-)
-def test_summary_with_numbers_python_did_not_compute_is_replaced(make_graph, summary, kept):
-    llm = FakeLLM([CLEAR], summary=summary)
-    state = start(make_graph(llm, FakeAdzuna({("data analyst", 1): rows(3)})), CLEAR_TEXT, "t15")
-
-    assert (state["brief"].summary == summary) is kept
-
-
 def test_llm_call_budget_is_respected(make_graph):
     llm = FakeLLM([CLEAR])
     http = FakeAdzuna({("data analyst", 1): rows(40)})
@@ -357,7 +346,7 @@ def test_llm_call_budget_is_respected(make_graph):
 
     assert len(llm.calls) <= 5
     assert state["llm_calls_made"] == len(llm.calls)
-    assert llm.calls[-1] == "BriefSummary"  # a call is reserved for the writer
+    assert llm.calls[-1] == "Interpretation"  # a call is reserved for the writer
     assert "Skills were extracted from" in notes(state)
 
 

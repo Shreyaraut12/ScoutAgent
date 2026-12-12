@@ -7,6 +7,7 @@ from __future__ import annotations
 
 from dataclasses import replace
 
+from scout.analysis.dates import split_by_age
 from scout.analysis.dedup import dedupe
 from scout.analysis.relevance import filter_relevant, same_place
 from scout.llm import rate_limit_wait
@@ -17,8 +18,12 @@ from scout.tools.adzuna import make_search_jobs_tool
 BLOCKING_ERRORS = {"quota_exhausted", "auth_failed", "run_budget", "total_budget", "missing_keys"}
 
 
-def query_key(what: str, page: int) -> str:
-    return f"{what.lower()}|{page}"
+def query_key(what: str, page: int, days: int) -> str:
+    return f"{what.lower()}|{page}|{days}"
+
+
+def count_key(what: str, days: int) -> str:
+    return f"{what} (last {days} days)"
 
 
 def _ask_model(deps: Deps, tool, allowed: list[str], where: str, country: str, used: int):
@@ -46,7 +51,7 @@ def _ask_model(deps: Deps, tool, allowed: list[str], where: str, country: str, u
 
 def fetch_postings(state: ScoutState, deps: Deps) -> dict:
     plan = state["search_plan"]
-    what, page = state["next_query"]
+    what, page, days = state["next_query"]
     searched = state.get("searched", [])
     where = plan.location.split(",")[0].strip()  # relevance checks the full location
     api_used = state.get("api_calls_made", 0)
@@ -54,11 +59,11 @@ def fetch_postings(state: ScoutState, deps: Deps) -> dict:
     provider = deps.make_provider(
         replace(deps.config, max_api_calls=max(deps.config.max_api_calls - api_used, 0))
     )
-    tool = make_search_jobs_tool(provider, max_days_old=plan.max_days_old, page=page)
+    tool = make_search_jobs_tool(provider, max_days_old=days, page=page)
 
     allowed = [what]
-    if searched and page == 1:  # broadening: the model may pick any unused variant
-        allowed = [t for t in plan.title_variants[1:] if query_key(t, 1) not in searched]
+    if what in plan.title_variants[1:]:  # broadening: the model may pick any unused variant
+        allowed = [t for t in plan.title_variants[1:] if query_key(t, 1, days) not in searched]
     args, llm_used = _ask_model(
         deps, tool, allowed, where, plan.country, state.get("llm_calls_made", 0)
     )
@@ -89,30 +94,34 @@ def fetch_postings(state: ScoutState, deps: Deps) -> dict:
     result = message.artifact
 
     update: dict = {
-        "searched": searched + [query_key(what, page)],
+        "searched": searched + [query_key(what, page, days)],
         "api_calls_made": api_used + result.api_calls,
         "llm_calls_made": llm_used,
         "run_notes": notes,
     }
-    label = f"'{what}' in '{where}'" + (f" (page {page})" if page > 1 else "")
+    label = f"'{what}' in '{where}', last {days} days" + (f", page {page}" if page > 1 else "")
     if result.error:
         notes.append(f"Search {label} failed: {result.error}.")
         if result.error in BLOCKING_ERRORS:
             update["fetch_blocked"] = result.error
         return update
 
-    unique, seen = dedupe(result.postings, state.get("seen_ids", set()))
+    # date first: a posting outside today's range must stay eligible if the range widens
+    recent, stale = split_by_age(result.postings, days, deps.now())
+    unique, seen = dedupe(recent, state.get("seen_ids", set()))
     kept, dropped = filter_relevant(unique, state["parsed"], plan.title_variants)
     counts = dict(state.get("query_match_counts", {}))
     if result.match_count is not None:
-        counts.setdefault(what, result.match_count)
+        counts.setdefault(count_key(what, days), result.match_count)
     notes.append(
         f"Searched {label} ({chosen_by}) from {'cache' if result.from_cache else 'live'} data: "
-        f"{len(result.postings)} returned, {len(kept)} new relevant, {dropped} irrelevant."
+        f"{len(result.postings)} returned, {len(kept)} new relevant, {dropped} irrelevant, "
+        f"{len(stale)} outside the date range."
     )
     update.update(
         postings=state.get("postings", []) + kept,
         seen_ids=seen,
+        stale_ids=state.get("stale_ids", set()) | {p.id for p in stale},
         dropped_irrelevant=state.get("dropped_irrelevant", 0) + dropped,
         query_match_counts=counts,
         from_cache=state.get("from_cache", True) and result.from_cache,

@@ -94,6 +94,11 @@ class AdzunaClient:
             return _to_result(cached, from_cache=True)
 
         if self._offline:
+            # An undated cached search is still usable: dates are filtered locally. Its
+            # match count belongs to a different range, so it is not reported.
+            undated = _read_json(self._cache_path(what, where, country, None, page))
+            if undated is not None and isinstance(undated.get("results"), list):
+                return _to_result({**undated, "count": None}, from_cache=True)
             return SearchResult(error="not_cached")
 
         if not (self._app_id and self._app_key):

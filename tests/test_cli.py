@@ -169,7 +169,8 @@ def test_both_routing_decisions_take_both_branches(tmp_path):
     resume(graph, "Software engineer", "loop")
     assert path_taken(graph, "loop") == [
         "intake", "clarify", "revalidate", "plan_search",
-        "fetch_postings", "broaden", "fetch_postings", "analyse", "write_brief"]
+        "fetch_postings", "broaden", "fetch_postings", "broaden", "fetch_postings",
+        "analyse", "write_brief"]
 
 
 def test_broadening_never_exceeds_two_even_if_configured_higher(tmp_path):
@@ -228,7 +229,7 @@ def test_network_failure_gives_a_report_that_says_so(tmp_path):
 
 
 def test_postings_with_no_salary_date_or_company_do_not_crash(tmp_path):
-    bare = [{"id": str(i), "title": "Data Analyst",
+    bare = [{"id": str(i), "title": "Data Analyst", "created": "2026-12-01T00:00:00Z",
              "location": {"display_name": "Bangalore", "area": ["India", "Bangalore"]}}
             for i in range(3)]
     run = Run(tmp_path, FakeLLM([CLEAR]), FakeAdzuna({("data analyst", 1): bare}))
@@ -272,7 +273,7 @@ def test_every_number_in_the_brief_can_be_recomputed_from_the_evidence(tmp_path)
     allowed = {
         len(kept), len(pay), round(100 * len(pay) / len(kept)), round(median(pay)), round(p25),
         round(p75), employers.count("Acme"), employers.count("Beta"),
-        640, (NOW.day - 1),  # match count; posting age in days
+        640, (NOW.day - 1), 30,  # match count; posting age; date range in days
     }
     claims = json.dumps([brief["summary"], [i["text"] for i in brief["insights"]],
                          brief["recommendations"]["salary_band"], brief["hiring_outlook"]["reason"]])

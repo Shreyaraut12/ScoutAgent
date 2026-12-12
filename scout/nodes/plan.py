@@ -6,6 +6,7 @@ import re
 
 from pydantic import BaseModel, Field
 
+from scout.analysis.dates import requested_max_days
 from scout.nodes.deps import Deps
 from scout.state import ScoutState, SearchPlan
 
@@ -56,14 +57,20 @@ def plan_search(state: ScoutState, deps: Deps) -> dict:
         if same_role(query.role, title) and title.lower() not in {t.lower() for t in titles}:
             titles.append(title)
 
+    asked = requested_max_days("\n".join([state["raw_request"], *state.get("answers", [])]))
+    days = asked or deps.config.max_days_old
     plan = SearchPlan(
+        max_days_old=days, date_range_fixed=bool(asked),
         title_variants=titles[:4], location=query.location, country=query.country,
         target_postings=deps.config.enough_postings,
     )
     notes = state.get("run_notes", []) + [
-        f"Approved search scope: '{query.location}' ({query.country}). It is never widened."
+        f"Approved search scope: '{query.location}' ({query.country}). It is never widened.",
+        f"Date range: postings from the last {days} days "
+        + ("(as you asked; it will not be widened)." if asked else "(default)."),
     ]
     if query.remote:
         notes.append("Remote preference is recorded but postings are not filtered by it.")
-    return {"search_plan": plan, "next_query": [query.role, 1], "llm_calls_made": used,
+    return {"search_plan": plan, "next_query": [query.role, 1, days], "date_window": days,
+            "llm_calls_made": used,
             "run_notes": notes}

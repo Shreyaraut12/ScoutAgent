@@ -1,6 +1,6 @@
 # PROGRESS — development handover
 
-_Last updated: after the CLI and end-to-end integration (committed locally, not pushed). Next: sample runs. Keep current after each major module._
+_Last updated: after the hardening phase (committed locally, not pushed). Next: samples + README. Keep current after each major module._
 
 ## Current status
 Feasibility done; data/config/LLM foundation, Adzuna tool, analysis, nodes and graph built and tested. The graph runs end to end; the CLI works end to end.
@@ -15,8 +15,9 @@ Feasibility done; data/config/LLM foundation, Adzuna tool, analysis, nodes and g
 - **Module 5 — `scout/nodes/*`** — intake, clarify + revalidate, plan, fetch (model tool call), broaden, analyse, write + stop_gracefully + `render_markdown`.
 - **Module 6 — `scout/graph.py`** — typed StateGraph, conditional edges, `interrupt()`/`Command(resume=)`, `MemorySaver`; `start` / `resume` / `pending_questions` / `new_thread_id`.
 - **CLI — `scout/cli.py`** (Module 7 in DESIGN §9 order) — pause/resume on one thread; writes `reports/<thread>/brief.json`, `brief.md`, `evidence.json` (gitignored); `--cached-only`, `--answer`.
-- **Tests: 165 passing** (`pytest tests/ -q`), all offline (scripted LLM, fake HTTP).
-- **CLI demo (real Groq, cached Adzuna only):** clear: no pause, 50 postings, 12 LLM calls. Ambiguous: 2 pauses, 46 postings, 14 calls. 0 live Adzuna calls. Numbers in both reports match an independent recomputation from `evidence.json`.
+- **Hardening** — exact/multiple locations (`analysis/geography.py`), posting-date range and date broadening (`analysis/dates.py`), Python-written summary, stricter skills, retry before fallback.
+- **Tests: 216 passing** (`pytest tests/ -q`), all offline (scripted LLM, fake HTTP).
+- **CLI demo (real Groq, real Adzuna data, 2026-12-12):** clear: 50 postings ≤30 days old, 6 disclose pay, 9 LLM calls. Ambiguous: 2 pauses, 44 postings, 14 LLM calls. Reports in `reports/` (gitignored), recomputed from `evidence.json` and matching.
 
 ## Approved architecture (see docs/DESIGN.md for full ADRs)
 Single LangGraph `StateGraph`; deterministic graph + LLM-in-nodes; Python owns all math; HITL via
@@ -37,8 +38,8 @@ per-metric confidence; demand-side-only outlook; CLI-first (UI/deploy gated, las
 - `MemorySaver` is in-process (not durable across restarts) — acceptable, noted in write-up.
 
 ## Adzuna call usage
-**2 live calls used (of 25).** ~23 remaining at Adzuna; the client stops at `max_total_api_calls`=20 (18 more), counted in `.cache/adzuna/usage.json` (deleting it resets the count).
-Already cached (free): `data analyst`/`Bangalore`/`in` and `engineer`/`Texas`/`us`, 50 postings each, with no `max_days_old`.
+**4 live calls used (of 25).** ~21 remaining; the client stops at `max_total_api_calls`=20 (16 more), counted in `.cache/adzuna/usage.json`.
+Cached (free) with the 30-day filter: `data analyst`/`Bangalore`/`in` and `engineer`/`Texas`/`us`, page 1.
 
 ## Module 3 notes for later modules
 - **Fetch node must check the model's `where`/`country` against the approved plan** — the tool accepts whatever non-blank location it is given (ADR-8).
@@ -49,21 +50,20 @@ Already cached (free): `data analyst`/`Bangalore`/`in` and `engineer`/`Texas`/`u
 - `utm_*` params are stripped from `redirect_url` (they carry the app id). Old `spikes/_out/` files still contain it: keep them uncommitted.
 
 ## Behaviour to include in the write-up
-- Intake discards any role or location the user did not type, and restores narrower parts the model dropped ("in Austin, Texas").
-- Clarification: at most 2 asks. A missing role/location then stops honestly; a still-broad role ("Engineer") is searched with a note.
+- Intake discards any role or location the user did not type; narrower comma parts are kept; "X or Y" is asked about.
+- Clarification: at most 2 asks, then an honest stop (essentials missing) or a search with a note (broad role).
 - Tool calls outside the approved title/location/country are replaced with the approved values.
-- Title variants must keep the role's qualifiers; broadening is variants, then page 2 (max 2).
-- No date filter (`max_days_old=None`) so cached samples are reused; stale postings are flagged.
-- LLM budget 16 per run (raised from 12: rate-limit retries are counted). SDK retries are off.
-- Groq free tier is 8,000 tokens/minute: runs wait on 429s and can take about a minute.
-- The LLM summary is replaced by a template if it has a number Python did not compute or a vague quantity.
+- Broadening (max 2): another title or next page, then a wider date range (30 → 90 → 180 days).
+- Summary numbers are Python's. The model's interpretation is optional, labelled, and often absent.
+- LLM budget 16 per run; SDK retries off; Groq free tier is 8,000 tokens/minute, so runs take about a minute.
 
 ## Known quality gaps
-- Skill lists vary between runs and are weak for broad roles ("cloud-native", "software" for Engineer).
-- The summary check confirms each number exists in the facts, not that it is attached to the right noun.
+- Skill counts are very low: Adzuna descriptions are ~500-character snippets, and fresh postings name few skills.
+- Location parsing has no gazetteer: a capitalised non-place before a city ("Fintech, Bangalore") narrows the search; an unknown broader region written after it is ignored; "Delhi NCR" matches nothing.
+- "Trinidad and Tobago"-style names are read as two markets.
+- The interpretation filter blocks quantities, not every unsupported qualitative claim.
 - A country-wide search sends the country name as Adzuna `where`; untested live.
-- "Software Engineer, Texas" is not cached: that sample needs a live Adzuna call.
+- A paused run cannot be resumed after the program exits (`MemorySaver`).
 
 ## Exact next task
-Produce the two sample runs in `samples/`, then the README:
-`python -m scout.cli "Data Analyst in Bangalore" --cached-only --out samples`
+Save the two sample runs in `samples/`, then write the README and one-page write-up.

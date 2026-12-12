@@ -29,7 +29,7 @@ def make_llm(config: Optional[Config] = None, *, fallback: bool = False,
 
 
 MAX_WAIT_SECONDS = 30.0
-ATTEMPTS_PER_MODEL = 2  # one more try after a rate limit
+ATTEMPTS_PER_MODEL = 2
 
 
 def rate_limit_wait(error: Exception) -> Optional[float]:
@@ -46,21 +46,28 @@ def rate_limit_wait(error: Exception) -> Optional[float]:
 
 def safe_structured_invoke(schema: Type[BaseModel], prompt, config: Optional[Config] = None,
                            *, _make: Callable = make_llm, _sleep: Callable = time.sleep):
-    """Ask the LLM for `schema`-shaped output. Try the primary model; on any
-    failure (e.g. malformed output) try the fallback model; if both fail return
-    None so callers degrade honestly instead of fabricating data.
+    """Ask the LLM for `schema`-shaped output. Malformed output is retried once on
+    the primary model, then the fallback model is tried; if both fail return None
+    so callers degrade honestly instead of fabricating data.
 
     `_make` is injectable so the fallback logic can be unit-tested without a network.
     """
     cfg = config or Config.from_env()
     for use_fallback in (False, True):
         for attempt in range(ATTEMPTS_PER_MODEL):
+            error = None
             try:
                 llm = _make(cfg, fallback=use_fallback)
-                return llm.with_structured_output(schema).invoke(prompt)
-            except Exception as error:
-                wait = rate_limit_wait(error)
-                if wait is None or attempt + 1 == ATTEMPTS_PER_MODEL:
-                    break
+                result = llm.with_structured_output(schema).invoke(prompt)
+                if result is not None:  # None = the model produced nothing usable
+                    return result
+            except Exception as caught:
+                error = caught
+            if attempt + 1 == ATTEMPTS_PER_MODEL:
+                break
+            wait = rate_limit_wait(error)
+            if wait is not None:
                 _sleep(wait)
+            elif use_fallback or getattr(error, "status_code", None) in (401, 403):
+                break  # the validation retry is for the primary; auth errors never recover
     return None
