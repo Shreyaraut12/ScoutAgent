@@ -193,7 +193,11 @@ _KEPT_FIELDS = (
     "id", "title", "description", "salary_min", "salary_max",
     "salary_is_predicted", "created", "contract_time",
 )
-_KEPT_NESTED = {"company": "display_name", "location": "display_name", "category": "label"}
+_KEPT_NESTED = {
+    "company": ("display_name",),
+    "location": ("display_name", "area"),
+    "category": ("label",),
+}
 
 
 def _strip_tracking(url: object) -> Optional[str]:
@@ -212,9 +216,9 @@ def _sanitize(data: dict) -> dict:
         if not isinstance(raw, dict):
             continue
         row = {k: raw[k] for k in _KEPT_FIELDS if k in raw}
-        for field, sub in _KEPT_NESTED.items():
+        for field, subs in _KEPT_NESTED.items():
             if isinstance(raw.get(field), dict):
-                row[field] = {sub: raw[field].get(sub)}
+                row[field] = {sub: raw[field].get(sub) for sub in subs}
         row["redirect_url"] = _strip_tracking(raw.get("redirect_url"))
         results.append(row)
     count = data.get("count")

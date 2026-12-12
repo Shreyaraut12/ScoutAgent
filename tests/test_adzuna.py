@@ -66,6 +66,7 @@ def test_live_search_maps_results_to_postings(make_client):
 
     assert [p.id for p in result.postings] == ["1001", "1002"]  # id-less row skipped
     assert result.postings[0].company == "Example Analytics"
+    assert result.postings[0].location_area == ["India", "Karnataka", "Bangalore"]
     assert result.match_count == 137
     assert result.from_cache is False
     assert result.api_calls == 1

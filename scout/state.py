@@ -68,10 +68,11 @@ class Posting(BaseModel):
     title: str
     company: Optional[str] = None
     location: Optional[str] = None
+    location_area: list[str] = Field(default_factory=list)  # country -> city
     description: Optional[str] = None
     salary_min: Optional[float] = None
     salary_max: Optional[float] = None
-    salary_is_predicted: bool = False     # True => Adzuna estimate, excluded from primary stats
+    salary_is_predicted: bool = True      # True => estimate or unknown source; excluded from stats
     created: Optional[str] = None
     redirect_url: Optional[str] = None    # source URL (evidence)
     category: Optional[str] = None
@@ -103,6 +104,7 @@ class Posting(BaseModel):
             title=raw.get("title") or "",
             company=dig(raw, "company", "display_name"),
             location=dig(raw, "location", "display_name"),
+            location_area=dig(raw, "location", "area") or [],
             description=raw.get("description"),
             salary_min=smin,
             salary_max=smax,
@@ -129,7 +131,8 @@ class SalaryStats(BaseModel):
     median: Optional[float] = None
     p25: Optional[float] = None
     p75: Optional[float] = None
-    predicted_excluded: int = 0
+    predicted_excluded: int = 0           # predicted OR unknown-source
+    single_bound_count: int = 0           # used values with only one stated bound
 
 
 class Insight(BaseModel):
@@ -147,9 +150,10 @@ class Recommendation(BaseModel):
 
 
 class HiringOutlook(BaseModel):
-    label: Outlook
+    label: Optional[Outlook]              # None => not available
     reason: str
-    basis: str = "Demand-side heuristic only; candidate supply not measured."
+    confidence: Confidence = Confidence.LOW
+    basis: str = "Demand-side heuristic only; candidate supply is unknown (supply not measured)."
 
 
 class Analysis(BaseModel):

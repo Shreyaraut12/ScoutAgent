@@ -38,6 +38,10 @@ class Config:
     # ── confidence thresholds (postings behind a claim) ──
     conf_high: int = 30
     conf_medium: int = 10
+    # ── outlook heuristic (judgement calls, not market benchmarks) ──
+    outlook_demand_medium: int = 100   # query matches
+    outlook_demand_high: int = 1000
+    outlook_fresh_days: int = 14       # median posting age at or below this is "fresh"
     # ── models ──
     groq_model: str = "openai/gpt-oss-120b"
     groq_fallback_model: str = "openai/gpt-oss-20b"
@@ -55,6 +59,9 @@ class Config:
             results_per_page=_int_env("SCOUT_RPP", 50),
             conf_high=_int_env("SCOUT_CONF_HIGH", 30),
             conf_medium=_int_env("SCOUT_CONF_MEDIUM", 10),
+            outlook_demand_medium=_int_env("SCOUT_DEMAND_MEDIUM", 100),
+            outlook_demand_high=_int_env("SCOUT_DEMAND_HIGH", 1000),
+            outlook_fresh_days=_int_env("SCOUT_FRESH_DAYS", 14),
             groq_model=os.getenv("GROQ_MODEL") or "openai/gpt-oss-120b",
             groq_fallback_model=os.getenv("GROQ_FALLBACK_MODEL") or "openai/gpt-oss-20b",
         )
