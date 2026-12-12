@@ -28,7 +28,7 @@ class Config:
     # ── budgets (retries count against these) ──
     max_api_calls: int = 8          # hard cap on live Adzuna calls per run
     max_total_api_calls: int = 20   # live Adzuna calls across ALL runs (test quota is 25)
-    max_llm_calls: int = 12         # hard cap on LLM invocations per run
+    max_llm_calls: int = 16         # hard cap per run; spare calls cover rate-limit retries
     # ── search sizing ──
     enough_postings: int = 50       # target; at/above this we stop fetching
     floor_postings: int = 25        # below this we broaden
@@ -52,7 +52,7 @@ class Config:
         return cls(
             max_api_calls=_int_env("SCOUT_MAX_API_CALLS", 8),
             max_total_api_calls=_int_env("SCOUT_MAX_TOTAL_API_CALLS", 20),
-            max_llm_calls=_int_env("SCOUT_MAX_LLM_CALLS", 12),
+            max_llm_calls=_int_env("SCOUT_MAX_LLM_CALLS", 16),
             enough_postings=_int_env("SCOUT_ENOUGH", 50),
             floor_postings=_int_env("SCOUT_FLOOR", 25),
             max_broaden=_int_env("SCOUT_MAX_BROADEN", 2),

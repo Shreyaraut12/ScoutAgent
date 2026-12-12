@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import time
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from typing import Callable
@@ -21,6 +22,7 @@ class Deps:
     make_llm: Callable = make_llm
     make_provider: Callable = AdzunaClient          # make_provider(config)
     now: Callable[[], datetime] = lambda: datetime.now(timezone.utc)
+    sleep: Callable[[float], None] = time.sleep    # rate-limit waits
 
     def structured(self, schema, messages, used: int, reserve: int = 0):
         """Structured LLM call. Every attempt, fallback included, counts against
@@ -35,5 +37,6 @@ class Deps:
             used += 1
             return self.make_llm(config, fallback=fallback)
 
-        result = safe_structured_invoke(schema, messages, self.config, _make=counted)
+        result = safe_structured_invoke(
+            schema, messages, self.config, _make=counted, _sleep=self.sleep)
         return result, used

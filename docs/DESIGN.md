@@ -172,7 +172,7 @@ All statistics are computed over **unique, relevant postings actually analysed**
 | Prompt injection in job text | treat JD as **data**, delimited; ignore embedded instructions |
 
 **Budgets (refinement 6):** all configurable in `config.py` / env — `MAX_API_CALLS` (default 8),
-`MAX_LLM_CALLS` (default 12), broaden ≤2, clarify re-ask ≤1. **Retries count against the caps.**
+`MAX_LLM_CALLS` (default 16), broaden ≤2, clarify re-ask ≤1. **Retries count against the caps.**
 Responses cached to disk and `from_cache` flagged so cached vs live is always clear. Protects the
 remaining ~23 Adzuna calls.
 

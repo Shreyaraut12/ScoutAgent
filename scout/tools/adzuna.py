@@ -66,6 +66,7 @@ class AdzunaClient:
         app_key: Optional[str] = None,
         http_get: Callable = requests.get,
         sleep: Callable[[float], None] = time.sleep,
+        offline: bool = False,
     ):
         self.config = config or Config.from_env()
         self.cache_dir = pathlib.Path(cache_dir)
@@ -73,6 +74,7 @@ class AdzunaClient:
         self._app_key = os.getenv("ADZUNA_APP_KEY", "") if app_key is None else app_key
         self._http_get = http_get
         self._sleep = sleep
+        self._offline = offline
         self._blocked: Optional[str] = None  # set once live calls must stop
         self.calls_made = 0
 
@@ -90,6 +92,9 @@ class AdzunaClient:
         cached = _read_json(path)
         if cached is not None and isinstance(cached.get("results"), list):
             return _to_result(cached, from_cache=True)
+
+        if self._offline:
+            return SearchResult(error="not_cached")
 
         if not (self._app_id and self._app_key):
             return SearchResult(error="missing_keys")

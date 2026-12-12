@@ -85,6 +85,28 @@ def mentions_place(text: str, location: str) -> bool:
     return bool(parts)
 
 
+_NOT_PLACES = {"a", "an", "the", "our", "office", "remote", "hybrid", "onsite", "person"}
+
+
+def full_location(text: str, location: str, role: str) -> str:
+    """Put back narrower parts the user wrote before `location` ("in Austin, Texas"
+    must not become "Texas"). Only ever narrows the search."""
+    spellings = [re.escape(location)]
+    spellings += [code.upper() for code, full in _US_STATES.items() if full == _place(location)]
+    segment = r"[^\W\d_][\w.'-]*(?: [^\W\d_][\w.'-]*){0,2}"
+    match = re.search(
+        rf"(?:^|\b(?:in|near|around|at)[ \t]+)((?:{segment},[ \t]*)+)(?:{'|'.join(spellings)})\b",
+        text, re.IGNORECASE | re.MULTILINE,
+    )
+    if not match:
+        return location
+    parts = [p.strip() for p in match.group(1).split(",") if p.strip()]
+    skip = _NOT_PLACES | _words(role)
+    if any(_words(p) & skip for p in parts):
+        return location
+    return ", ".join([*parts, location])
+
+
 def filter_relevant(
     postings: Iterable[Posting], role: RoleQuery, title_variants: Iterable[str] = ()
 ) -> tuple[list[Posting], int]:

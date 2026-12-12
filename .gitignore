@@ -23,6 +23,7 @@ env/
 
 # ─── Spike / scratch / cache outputs ──────────────────────
 spikes/_out/
+reports/
 .cache/
 *.log
 

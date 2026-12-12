@@ -9,6 +9,7 @@ None (never fabricated data) if both models fail.
 
 from __future__ import annotations
 
+import time
 from typing import Callable, Optional, Type
 
 from langchain_groq import ChatGroq
@@ -22,11 +23,29 @@ def make_llm(config: Optional[Config] = None, *, fallback: bool = False,
     """Build a Groq chat model. `fallback=True` selects the smaller fallback model."""
     cfg = config or Config.from_env()
     model = cfg.groq_fallback_model if fallback else cfg.groq_model
-    return ChatGroq(model=model, temperature=temperature)
+    # max_retries=0: hidden SDK retries would escape the call budget. Retrying is
+    # done by safe_structured_invoke (fallback model), where each attempt is counted.
+    return ChatGroq(model=model, temperature=temperature, max_retries=0)
+
+
+MAX_WAIT_SECONDS = 30.0
+ATTEMPTS_PER_MODEL = 2  # one more try after a rate limit
+
+
+def rate_limit_wait(error: Exception) -> Optional[float]:
+    """Seconds to wait if `error` is a rate limit (HTTP 429), else None."""
+    if getattr(error, "status_code", None) != 429:
+        return None
+    headers = getattr(getattr(error, "response", None), "headers", None) or {}
+    try:
+        seconds = float(headers.get("retry-after"))
+    except (TypeError, ValueError):
+        seconds = 10.0
+    return min(max(seconds, 0.0), MAX_WAIT_SECONDS)
 
 
 def safe_structured_invoke(schema: Type[BaseModel], prompt, config: Optional[Config] = None,
-                           *, _make: Callable = make_llm):
+                           *, _make: Callable = make_llm, _sleep: Callable = time.sleep):
     """Ask the LLM for `schema`-shaped output. Try the primary model; on any
     failure (e.g. malformed output) try the fallback model; if both fail return
     None so callers degrade honestly instead of fabricating data.
@@ -35,9 +54,13 @@ def safe_structured_invoke(schema: Type[BaseModel], prompt, config: Optional[Con
     """
     cfg = config or Config.from_env()
     for use_fallback in (False, True):
-        try:
-            llm = _make(cfg, fallback=use_fallback)
-            return llm.with_structured_output(schema).invoke(prompt)
-        except Exception:
-            continue
+        for attempt in range(ATTEMPTS_PER_MODEL):
+            try:
+                llm = _make(cfg, fallback=use_fallback)
+                return llm.with_structured_output(schema).invoke(prompt)
+            except Exception as error:
+                wait = rate_limit_wait(error)
+                if wait is None or attempt + 1 == ATTEMPTS_PER_MODEL:
+                    break
+                _sleep(wait)
     return None

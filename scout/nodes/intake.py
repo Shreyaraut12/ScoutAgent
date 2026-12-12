@@ -10,7 +10,7 @@ from typing import Optional
 
 from pydantic import BaseModel, Field
 
-from scout.analysis.relevance import mentions_place
+from scout.analysis.relevance import full_location, mentions_place
 from scout.nodes.deps import Deps
 from scout.state import RoleQuery, ScoutState
 from scout.tools.adzuna import COUNTRIES
@@ -89,7 +89,9 @@ def accept(parsed: ParsedRequest, user_text: str) -> tuple[RoleQuery, list[str]]
         role = None
     if location and not mentions_place(user_text, location):
         location = None
-    if not location:
+    if location:
+        location = full_location(user_text, location, role or "")
+    else:
         country = None
 
     query = RoleQuery(role=role, location=location, country=country,

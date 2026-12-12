@@ -9,6 +9,7 @@ from dataclasses import replace
 
 from scout.analysis.dedup import dedupe
 from scout.analysis.relevance import filter_relevant, same_place
+from scout.llm import rate_limit_wait
 from scout.nodes.deps import Deps
 from scout.state import ScoutState
 from scout.tools.adzuna import make_search_jobs_tool
@@ -29,13 +30,18 @@ def _ask_model(deps: Deps, tool, allowed: list[str], where: str, country: str, u
                    "given location and country unchanged."),
         ("human", f"Allowed titles: {allowed}\nLocation: {where}\nCountry: {country}"),
     ]
-    used += 1
-    try:
-        message = deps.make_llm(deps.config).bind_tools([tool]).invoke(prompt)
-        call = next(c for c in message.tool_calls if c["name"] == tool.name)
-        return call["args"], used
-    except Exception:  # no usable tool call: the planned query runs instead
-        return None, used
+    for attempt in range(2):
+        used += 1
+        try:
+            message = deps.make_llm(deps.config).bind_tools([tool]).invoke(prompt)
+            call = next(c for c in message.tool_calls if c["name"] == tool.name)
+            return call["args"], used
+        except Exception as error:  # no usable tool call: the planned query runs instead
+            wait = rate_limit_wait(error)
+            if wait is None or attempt or used >= deps.config.max_llm_calls - 2:
+                break
+            deps.sleep(wait)
+    return None, used
 
 
 def fetch_postings(state: ScoutState, deps: Deps) -> dict:

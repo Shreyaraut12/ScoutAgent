@@ -24,7 +24,10 @@ SYSTEM = (
     "Write a 2-3 sentence hiring-market summary using only the facts given. Copy numbers exactly; "
     "add no number, unit conversion or claim about candidate supply."
 )
-_SCALE_WORDS = re.compile(r"\b(lakhs?|crores?|thousand|million|billion)\b|\d\s?[km]\b", re.I)
+# Units and vague quantities are claims the number check cannot verify.
+_SCALE_WORDS = re.compile(
+    r"\b(lakhs?|crores?|hundreds?|thousands?|millions?|billions?|dozens?|majority|twice|"
+    r"doubl\w+|tripl\w+)\b|\d\s?[km]\b", re.I)
 
 
 def _numbers(text: str) -> set[str]:

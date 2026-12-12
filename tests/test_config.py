@@ -6,7 +6,7 @@ from scout.config import Config
 def test_config_defaults():
     cfg = Config()
     assert cfg.max_api_calls == 8
-    assert cfg.max_llm_calls == 12
+    assert cfg.max_llm_calls == 16
     assert cfg.enough_postings == 50 and cfg.floor_postings == 25
     assert cfg.conf_high == 30 and cfg.conf_medium == 10
     assert cfg.groq_model == "openai/gpt-oss-120b"
