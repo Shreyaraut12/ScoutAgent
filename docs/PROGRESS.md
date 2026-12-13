@@ -1,9 +1,9 @@
 # PROGRESS — development handover
 
-_Last updated: after the independent review remediation; backend development stopped (committed locally, not pushed). Next: Streamlit + deployment. Keep current after each major module._
+_Last updated: frozen for deployment after final verification (2026-12-13), uncommitted and awaiting approval. Keep current after each major module._
 
 ## Current status
-Feasibility done; data/config/LLM foundation, Adzuna tool, analysis, nodes and graph built and tested. The graph runs end to end; the CLI works end to end.
+Feasibility done; data/config/LLM foundation, Adzuna tool, analysis, nodes and graph built and tested. The graph runs end to end; the CLI and the Streamlit app work end to end. Backend frozen.
 
 ## Completed modules & tests
 - **Feasibility spike** — all 8 checks passed (Adzuna + Groq); the script has since been removed.
@@ -16,16 +16,17 @@ Feasibility done; data/config/LLM foundation, Adzuna tool, analysis, nodes and g
 - **Module 6 — `scout/graph.py`** — typed StateGraph, conditional edges, `interrupt()`/`Command(resume=)`, `MemorySaver`; `start` / `resume` / `pending_questions` / `new_thread_id`.
 - **CLI — `scout/cli.py`** (Module 7 in DESIGN §9 order) — pause/resume on one thread; writes `reports/<thread>/brief.json`, `brief.md`, `evidence.json` (gitignored); `--cached-only`, `--answer`.
 - **Hardening** — exact/multiple locations (`analysis/geography.py`), posting-date range and date broadening (`analysis/dates.py`), Python-written summary, stricter skills, retry before fallback.
-- **Tests: 347 passing** (`pytest tests/ -q`), all offline (scripted LLM, fake HTTP).
+- **Module 7 — `app.py` + `scout/ui/`** — live research only (no login, no demo screen), chat clarification over `interrupt()`/resume, workflow indicator from graph node events, resolved role/location heading, rupee formatting, skill coverage and downloads. Web runs are capped at 3 Adzuna calls. Adzuna is credited on screen and in the Markdown brief. Live acceptance tests by the user passed.
+- **Tests: 438 passing** (`pytest tests/ -q`), all offline (scripted LLM, fake HTTP).
 - **Samples** — `samples/` holds two recorded runs (cached Adzuna data retrieved 2026-12-12, live Groq); each README states its provenance. `tests/test_samples.py` recomputes their figures.
 
 ## Approved architecture (see docs/DESIGN.md for full ADRs)
 Single LangGraph `StateGraph`; deterministic graph + LLM-in-nodes; Python owns all math; HITL via
 `interrupt()`/`Command(resume=...)` + `MemorySaver`; model-driven Adzuna fetch bounded by graph;
-per-metric confidence; demand-side-only outlook; CLI-first (UI/deploy gated, last).
+per-metric confidence; demand-side-only outlook; CLI-first, then Streamlit.
 
 ## Remaining tasks (priority order)
-1. Streamlit pause UI, then deployment.
+1. Commit, push and deployment, each approved.
 2. 1-page write-up (from DESIGN) + demo recording.
 
 ## Known limitations / open issues
@@ -36,7 +37,7 @@ per-metric confidence; demand-side-only outlook; CLI-first (UI/deploy gated, las
 - `MemorySaver` is in-process (not durable across restarts) — acceptable, noted in write-up.
 
 ## Adzuna call usage
-**4 live calls used (of 25).** ~21 remaining; the client stops at `max_total_api_calls`=20 (16 more), counted in `.cache/adzuna/usage.json`.
+**6 live calls used (of 25)** per the local ledger `.cache/adzuna/usage.json`; the app stops at `max_total_api_calls`=20 (14 more on this machine). A hosted copy starts its own ledger at zero, so count its calls separately.
 Cached (free) with the 30-day filter: `data analyst`/`Bangalore`/`in` and `engineer`/`Texas`/`us`, page 1.
 
 ## Module 3 notes for later modules
@@ -81,8 +82,21 @@ Adzuna call since these changes (client covered by fake HTTP only); `--help` nee
 - LLM budget 16 per run; Groq free tier: 8,000 tokens/minute and 200,000/day on the primary model.
 
 ## Exact next task
-Streamlit pause UI (show the `interrupt()` questions, resume the same thread), then deployment. No
-further backend enhancements. After that: one-page write-up and demo recording.
+Wait for approval to commit, then to push, then deploy. Entry point `app.py`, Python 3.12, secrets in
+README "Deploying to Streamlit Community Cloud".
+
+Deployment readiness:
+- [x] Tests pass; fresh install checked; no secrets in files or history
+- [x] Live acceptance tests and the three downloads reviewed by the user
+- [x] Adzuna credited; data restrictions recorded in the README
+- [ ] Data-use position accepted (README, "Adzuna data: attribution and terms")
+- [ ] Commit and push, each approved
+- [ ] Host secrets set and one hosted smoke test run
+
+Known backend issue, not changed: a clarification answer with filler words is read as part of the
+place name (`analysis/geography.py`). The web app trims common filler; the CLI does not.
+
+After that: one-page write-up and demo recording.
 
 Optional, no code change: rerun `samples/ambiguous-engineer-texas` on the primary model once its
 daily quota allows (current sample: skills read for 15 of 44 postings, fallback model).

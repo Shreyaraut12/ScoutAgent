@@ -41,10 +41,10 @@ def _parser() -> argparse.ArgumentParser:
     return parser
 
 
-def _write_reports(folder: pathlib.Path, state: dict, thread_id: str, markdown: str) -> None:
-    brief = state["brief"].model_dump(mode="json")
+def evidence_of(state: dict, thread_id: str) -> dict:
+    """The evidence file's content (shared with the web UI)."""
     analysis = state.get("analysis")
-    evidence = {
+    return {
         "thread_id": thread_id,
         "llm_calls_made": state.get("llm_calls_made", 0),
         "api_calls_made": state.get("api_calls_made", 0),
@@ -52,6 +52,11 @@ def _write_reports(folder: pathlib.Path, state: dict, thread_id: str, markdown: 
         "analysis": analysis.model_dump(mode="json") if analysis else None,
         "postings": [p.model_dump(mode="json") for p in state.get("postings", [])],
     }
+
+
+def _write_reports(folder: pathlib.Path, state: dict, thread_id: str, markdown: str) -> None:
+    brief = state["brief"].model_dump(mode="json")
+    evidence = evidence_of(state, thread_id)
     folder.mkdir(parents=True, exist_ok=True)
     for name, content in [
         ("brief.json", json.dumps(brief, indent=2, ensure_ascii=False)),

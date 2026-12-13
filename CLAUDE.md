@@ -18,6 +18,16 @@ Live status + next task: `docs/PROGRESS.md`.
 - Detailed teaching explanations only when explicitly requested.
 - Never sacrifice code quality, mandatory requirements, or testing to save tokens.
 
+## Git workflow (all sessions)
+The user personally reviews and approves every commit.
+- **Never create a commit automatically.** After implementing and testing, show the changed files, the test results and a suggested Conventional Commit message, then wait for explicit approval.
+- **Never push to GitHub without explicit approval.** Approval to commit is not approval to push.
+- **Never rewrite Git history** (amend, rebase, reset, force-push) without explicit approval.
+- Use the user's already-configured Git author and committer identity; do not override it.
+- Do not add Claude `Co-Authored-By` trailers, signatures or promotional footers to commit messages. AI assistance may be acknowledged in project documentation.
+- Leave existing historical attribution as it is.
+- Before every commit, check the staged files for credentials, confidential documents and sensitive information.
+
 ## Hard rules (must hold)
 - Python computes every number; the LLM never computes a statistic (traceability).
 - LLM = Groq, pinned `openai/gpt-oss-120b` (fallback `openai/gpt-oss-20b`); configured only in `scout/llm.py`.
