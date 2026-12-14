@@ -36,3 +36,6 @@ Thumbs.db
 
 # Streamlit server secrets
 .streamlit/secrets.toml
+
+# Raw Adzuna evidence for the sample runs: kept locally, never committed
+private_evidence/
