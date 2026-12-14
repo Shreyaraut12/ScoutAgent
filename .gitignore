@@ -39,3 +39,8 @@ Thumbs.db
 
 # Raw Adzuna evidence for the sample runs: kept locally, never committed
 private_evidence/
+
+# Private development files and raw evidence
+/CLAUDE.md
+/docs/PROGRESS.md
+/samples/**/evidence.json
