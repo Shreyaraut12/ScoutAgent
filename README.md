@@ -1,214 +1,208 @@
-# Talent Market Scout Agent
+# ScoutAgent
 
-A human-in-the-loop [LangGraph](https://langchain-ai.github.io/langgraph/) agent that turns a
-hiring request such as *"We need to hire a Data Analyst in Bangalore"* into an evidence-backed
-talent-market brief, using live job postings from Adzuna and a Groq-hosted language model.
+**A human-in-the-loop AI agent for talent market research.**
 
-Every number in a brief is computed by Python from the collected postings. The model reads and
-classifies text; it never calculates a statistic.
+ScoutAgent helps Customer Success Managers (CSMs) make informed hiring decisions by analysing real-world job postings across different roles and locations.
 
-## Setup
+Built using LangGraph and LangChain, the agent interprets natural-language hiring requests, resolves ambiguities through human interaction, retrieves relevant job postings from Adzuna, and generates structured, evidence-backed market briefs covering compensation, hiring demand, skills and competing employers.
 
-Requires Python 3.12 and free API keys for [Adzuna](https://developer.adzuna.com) and
-[Groq](https://console.groq.com).
+The system combines LLM-based reasoning with deterministic Python calculations to improve reproducibility, transparency and traceability.
+
+**Live Application:** [Explore ScoutAgent](https://scoutagent-ai.streamlit.app/)
+
+## Application Preview
+
+**Home:** describe the role and location in plain language.
+
+![ScoutAgent home screen with the request box and two example requests](docs/screenshots/home.png)
+
+**Clarification:** the agent asks which market to search before it spends any job search calls.
+
+![ScoutAgent asking whether to search Pune or Bangalore](docs/screenshots/clarification.png)
+
+**Report:** headline figures with a confidence level, and a warning when the evidence is too thin.
+
+![Data Engineer report for Pune with metric cards and a salary benchmark warning](docs/screenshots/report.png)
+
+**Summary and insights:** each insight lists the postings behind it.
+
+![Report summary and insights with expandable evidence](docs/screenshots/evidence.png)
+
+## The problem
+
+A Customer Success Manager is often asked by a client, at short notice, whether a role will be hard
+to fill, what it pays and which skills employers ask for. Answering by browsing job boards is slow,
+and the result is hard to defend. ScoutAgent produces a first, sourced view for that conversation,
+and says where the data is too thin to support an answer. It is a starting point for judgement, not
+a salary survey or a measure of the candidate pool.
+
+## Features
+
+- Accepts a request in plain language and asks for a missing, broad or ambiguous role, location or
+  date range, then resumes the same run with the answer.
+- Searches Adzuna, removes duplicates and irrelevant titles, and broadens by title, result page or
+  date range when results are few. It never widens the location.
+- Uses the language model to extract skills; Python validates and aggregates them.
+- Computes salary (employer-disclosed only), skill counts, employers, posting age and a demand-side
+  hiring outlook in Python, with a confidence level for each.
+- Produces a brief with five sections: Summary, Insights, Recommendations, Hiring outlook, Run notes.
+- Web app and command line over the same graph; downloads of the brief (Markdown, JSON) and the
+  evidence (JSON).
+- Says so when something is unavailable instead of filling the gap.
+
+## How it works
+
+```mermaid
+flowchart TD
+    START([start]) --> intake
+    intake -->|request is clear| plan_search
+    intake -->|missing or unclear| clarify
+    intake -->|unclear and no model calls left| stop_gracefully
+    clarify -->|"interrupt(), resumed with the answer"| revalidate
+    revalidate -->|still unclear, may ask again| clarify
+    revalidate -->|resolved| plan_search
+    revalidate -->|cannot proceed| stop_gracefully
+    plan_search --> fetch_postings
+    fetch_postings -->|fewer than 25 relevant and options left| broaden
+    broaden --> fetch_postings
+    fetch_postings -->|enough, or no options left| analyse
+    analyse --> write_brief
+    write_brief --> END([end])
+    stop_gracefully --> END
+```
+
+| Node | What it does |
+|---|---|
+| `intake` | The model extracts role, location and country; Python checks them against the user's words |
+| `clarify` | Pauses the graph with `interrupt()`; `Command(resume=...)` continues it on the same thread |
+| `revalidate` | Re-checks the request with the answers. By default it asks at most twice |
+| `plan_search` | Fixes the location and date range and accepts only strict synonyms of the job title |
+| `fetch_postings` | The model calls the search tool; Python replaces anything outside the approved plan, then filters |
+| `broaden` | Tries another title, the next page or a wider date range (at most twice) |
+| `analyse` | The model extracts skills in batches; Python validates each against the posting text, aggregates them and computes all statistics |
+| `write_brief` | Python writes the quantitative summary; an optional model interpretation is labelled *not verified* |
+| `stop_gracefully` | Writes a brief stating what is missing, without searching |
+
+After the last permitted question, a role that is still broad (for example *"Engineer"*) is searched
+as given and flagged. A missing role, location or unreadable date range stops the run.
+
+## Tech Stack
+
+| Technology | Used for |
+|---|---|
+| Python 3.12 | Application code and every calculation |
+| LangGraph | The state graph, conditional routing, pause and resume, in-memory checkpoints |
+| `TypedDict` | Defines the graph state (`ScoutState`) shared between nodes |
+| LangChain Core | The job search exposed as a tool; model messages |
+| Groq (`openai/gpt-oss-120b`, fallback `openai/gpt-oss-20b`) | Reading the request, choosing a title, extracting skills, one qualitative sentence |
+| Pydantic | Validates data and structured LLM output; defines the domain and report models |
+| Adzuna API | Job postings and match counts |
+| Streamlit | Web interface and hosting on Streamlit Community Cloud |
+| requests, python-dotenv | Adzuna HTTP calls; local configuration |
+| pytest | Offline tests, with the model and HTTP layer faked |
+
+## Getting Started
+
+You need Python 3.12 and free API keys from [Adzuna](https://developer.adzuna.com) and
+[Groq](https://console.groq.com). The commands are for Windows PowerShell; on macOS or Linux use
+`python3.12`, `.venv/bin/python` and `cp` (not tested there, although the hosted app runs on Linux).
 
 ```powershell
+git clone https://github.com/Shreyaraut12/ScoutAgent.git
+cd ScoutAgent
 py -3.12 -m venv .venv
-```
-
-```powershell
 .\.venv\Scripts\python.exe -m pip install -r requirements.txt
-```
-
-```powershell
 Copy-Item .env.example .env
 ```
 
-Fill in `ADZUNA_APP_ID`, `ADZUNA_APP_KEY` and `GROQ_API_KEY` in `.env` (gitignored). On macOS or
-Linux, use `python3.12`, `.venv/bin/python` and `cp`.
+Fill in the three keys in `.env`, which is gitignored:
 
-## Running
-
-```powershell
-.\.venv\Scripts\python.exe -m scout.cli "We need to hire a Data Analyst in Bangalore"
+```ini
+ADZUNA_APP_ID=your-adzuna-app-id
+ADZUNA_APP_KEY=your-adzuna-app-key
+GROQ_API_KEY=your-groq-api-key
 ```
 
-If the request is incomplete or ambiguous, the CLI asks and waits for your answer.
+| Variable | Needed | Meaning |
+|---|---|---|
+| `ADZUNA_APP_ID`, `ADZUNA_APP_KEY`, `GROQ_API_KEY` | yes | Provider credentials |
+| `GROQ_MODEL`, `GROQ_FALLBACK_MODEL` | no | Override the models above |
+| `SCOUT_APP_MAX_RUNS` | no | Web research runs per server process, all visitors together (default 3) |
+| `SCOUT_*` | no | Budgets and thresholds, listed in [`scout/config.py`](scout/config.py) |
 
-| Option | Effect |
-|---|---|
-| `--answer TEXT` | Supply a clarification answer in advance (repeatable) |
-| `--thread-id ID` | Name the run; also names its output folder |
-| `--out DIR` | Output directory (default `reports/`) |
-| `--cached-only` | Never call Adzuna; replay responses cached on this machine, of any age |
-| `--overwrite` | Replace an existing report with the same thread ID |
-
-`--cached-only` stops Adzuna calls only: the language model is still called live, so a Groq key and
-quota are needed.
-
-Each run writes `brief.md`, `brief.json` and `evidence.json` to `reports/<thread-id>/`. A brief has
-exactly five sections: **Summary, Insights, Recommendations, Hiring outlook, Run notes.** Country
-support is whatever Adzuna covers (India, US, UK and others).
-
-The cache lives in `.cache/adzuna/` and is not committed, so a fresh clone needs live Adzuna calls
-for its first run. Outside `--cached-only`, a cached search older than 24 hours is fetched again.
-Every brief states when its job data was retrieved. Two recorded runs are in [`samples/`](samples/).
-
-## Web app
+### Web app
 
 ```powershell
 .\.venv\Scripts\python.exe -m streamlit run app.py
 ```
 
-The app opens straight to the research box. It runs the same graph as the CLI on any request you type,
-asks in a chat when something is unclear, and resumes the same thread with your own words. Every run
-uses real Groq and Adzuna quota. There is no login.
+### Command line
 
-| Variable | Needed | Meaning |
-|---|---|---|
-| `GROQ_API_KEY`, `ADZUNA_APP_ID`, `ADZUNA_APP_KEY` | yes | Provider keys; without them research is disabled |
-| `SCOUT_APP_MAX_RUNS` | no | Research runs per server process, all visitors together (default 3) |
-| `GROQ_MODEL`, `GROQ_FALLBACK_MODEL`, `SCOUT_*` | no | As for the CLI (`scout/config.py`) |
-
-Set them in `.env` locally, or as top-level entries in the host's Streamlit secrets.
-
-**What the screen shows.** A five-step indicator (Understand, Clarify, Search, Analyse, Generate
-brief) that follows the graph nodes as they run; a heading with the role and location actually
-researched; skill-extraction coverage; metrics, employers, the five brief sections, confidence,
-evidence links and retrieval date; and downloads of the brief and evidence.
-
-**Presentation.** Rupee amounts use Indian grouping (₹8,50,000) on screen and in the Markdown
-download; the JSON downloads are unchanged. A single disclosed salary is labelled as too little
-evidence for a market benchmark. "please", "thanks" and "I meant" are trimmed from clarification
-answers before they reach the agent, which would otherwise read them as part of a place name.
-
-**Sessions are not saved.** The thread, checkpoint, conversation and report live in the browser
-session and the server's memory. Reloading the page or restarting the server loses them.
-
-**Safeguards.** A web run makes at most three Adzuna calls, retries included. A lifetime cap of 20
-Adzuna calls is reserved under a file lock, so concurrent sessions cannot overspend it. Each run has a
-model-call budget, reruns never repeat a call, and each server process accepts a limited number of
-runs.
-
-**Limits of quota enforcement on Streamlit Community Cloud.**
-- The Adzuna ledger and cache are files in `.cache/`. The host's disk is temporary: a reboot,
-  redeploy or wake from sleep resets the count to zero, so the 20-call cap is **not durable**. The
-  run limit is held in memory and resets too.
-- With no login, anyone with the URL can use up the run limit or, across restarts, the provider
-  quota. The only hard backstop is the limit Adzuna and Groq enforce on the account.
-- There is no shared daily cap on Groq tokens.
-- To reduce exposure: restrict viewers in the host's sharing settings, keep the URL unpublished, and
-  revoke or remove the keys when the app is no longer needed. A durable cap needs storage that
-  survives restarts, which this app does not have.
-
-## Deploying to Streamlit Community Cloud
-
-| Setting | Value |
-|---|---|
-| Entry point | `app.py` (dependencies come from `requirements.txt`) |
-| Python | 3.12, chosen under *Advanced settings* when the app is created |
-| Secrets | the block below, pasted under *Advanced settings* |
-
-```toml
-ADZUNA_APP_ID = "..."
-ADZUNA_APP_KEY = "..."
-GROQ_API_KEY = "..."
-SCOUT_APP_MAX_RUNS = "3"   # optional
+```powershell
+.\.venv\Scripts\python.exe -m scout.cli "We need to hire a Data Analyst in Bangalore"
 ```
 
-Keep the entries at the top level, not under a `[section]`. Never commit `.env` or
-`.streamlit/secrets.toml` (both are gitignored).
+The CLI prints any questions and waits for answers, then writes `brief.md`, `brief.json` and
+`evidence.json` to `reports/<thread-id>/`.
 
-## Adzuna data: attribution and terms
-
-Job and salary data come from [The Adzuna API](https://www.adzuna.co.uk/). The app credits it on
-every screen, labels listed postings, and links each one to its Adzuna page; the Markdown brief
-carries the same credit.
-
-The [API terms](https://developer.adzuna.com/docs/terms_of_service) as read on 2026-12-13, not legal
-advice:
-- Permitted uses are personal job search, publishing Adzuna listings or salary estimates, and
-  personal or academic research. Other uses, including commercial analysis and resale, need
-  Adzuna's written agreement.
-- Organisations get a 14-day trial for checking coverage and usability; aggregate figures such as
-  average salaries or vacancy counts may not be used beyond that without written consent, and a
-  revenue- or lead-generating product needs a licence.
-- If access ends, Adzuna data must be removed from your web pages.
-- The terms say nothing about caching, user downloads, public repositories or sending data to a
-  third-party language model. This project does all four (`samples/` holds real postings), so ask
-  Adzuna before relying on it beyond evaluation or research.
-
-## Architecture
-
-```mermaid
-flowchart TD
-    A[intake] -->|complete| P[plan_search]
-    A -->|missing or unclear| C[clarify: interrupt]
-    C --> R[revalidate]
-    R -->|still unclear| C
-    R -->|resolved| P
-    R -->|cannot proceed| S[stop_gracefully]
-    A -->|no LLM budget to read an answer| S
-    P --> F[fetch_postings: model-driven tool call]
-    F -->|fewer than 25, retries left| B[broaden]
-    B --> F
-    F -->|otherwise| N[analyse]
-    N --> W[write_brief]
-```
-
-| Path | Responsibility |
+| Option | Effect |
 |---|---|
-| `scout/graph.py`, `scout/nodes/` | The `StateGraph`, conditional routing and one module per node |
-| `scout/analysis/` | Deterministic functions: location, dates, relevance, de-duplication, salary, skills, demand, outlook |
-| `scout/tools/adzuna.py` | Cached, budget-aware job search exposed as a LangChain tool |
-| `scout/llm.py` | The only place a model is chosen: `openai/gpt-oss-120b`, fallback `openai/gpt-oss-20b` |
-| `scout/state.py`, `scout/config.py` | Typed state and every budget and threshold |
+| `--answer TEXT` | Give a clarification answer in advance (repeatable) |
+| `--thread-id ID` | Name the run and its output folder |
+| `--out DIR` | Output directory (default `reports/`) |
+| `--cached-only` | Make no Adzuna calls; use responses already cached on this machine |
+| `--overwrite` | Replace a report with the same thread ID |
 
-This is a deterministic workflow with constrained model tool selection: the graph decides whether to
-search or broaden, and the model chooses among approved titles. The model calls the search tool in one node and returns structured output in others; the two are
-never combined. Python checks each tool call and replaces any title, place or country the user did
-not approve.
+`--cached-only` still calls the language model. A fresh clone has no cache, so its first run for any
+search needs live Adzuna calls.
 
-## Human in the loop
+### Deploying
 
-The graph pauses with `interrupt()` and continues with `Command(resume=...)` on the same thread ID,
-using `MemorySaver`. It asks when:
+On Streamlit Community Cloud set the entry point to `app.py`, choose Python 3.12 under *Advanced
+settings*, and paste the three variables as top-level TOML secrets (`NAME = "value"`).
 
-- the role or location is missing;
-- the role is too broad (for example *"Engineer"*);
-- several markets are named (*"Bangalore or Pune"*);
-- the country cannot be confirmed from the place, or contradicts it;
-- date wording cannot be turned into a range (*"since December"*);
-- the location cannot be read with confidence (*"South Bangalore"*, *"Fintech, Bangalore"*).
+## Example requests
 
-It never picks a default country or widens the area. After the clarification limit it either stops
-and says what is missing, or searches a broad role and says so.
+| Request | What happens |
+|---|---|
+| *We need to hire a Data Analyst in Bangalore* | Clear: research starts straight away |
+| *We need to hire an Engineer in Texas* | Asks which kind of engineer |
+| *Data Engineer in Pune or Bangalore* | Asks which single market to search |
+| *We need to hire a Data Analyst* | Asks for the location |
 
-## Key design decisions
+## Sample runs
 
-- **Role and location come from the user's words.** The model may not change the occupation or pick
-  a country the place does not support. Narrower parts (*"Austin, Texas"*) are kept.
-- **Relevance:** a title must name the role as a phrase (*"Data Analyst"* or *"Analyst - Data"*), so
-  *"Analyst - Data Engineer"* is excluded.
-- **Dates:** postings from the last 30 days by default, widened to 90 and then 180 within at most two
-  broadening retries. A range you state is never widened, and the latest statement wins. Undated,
-  future-dated or older postings are excluded, to the second.
-- **Salary:** employer-disclosed figures only, never predicted ones, with the disclosure rate shown.
-  If one employer supplies half of them, or two supply three quarters, the brief says so and lowers
-  confidence.
-- **Skills** must appear in the posting text and are counted once per posting. Large result sets are
-  read in batches and merged.
-- **Evidence:** `evidence.json` lists the postings behind each skill and each insight.
-- **Outlook** is a demand-side heuristic based on the first search, unaffected by later broadening. Candidate supply is not measured, and each brief says so.
-- **Summary:** Python writes every quantitative sentence. A model interpretation is optional,
-  filtered and labelled *not verified*.
-- **Budgets:** per-run and lifetime caps on Adzuna calls, a per-run cap on model calls (retries
-  included), reserved under a file lock so concurrent runs cannot overspend. Running out produces a
-  brief that states what is missing.
-- **Privacy:** tracking parameters that carry the app ID are removed before caching.
+Two genuine runs, with their briefs unedited.
 
-The full design and decision record is in [`docs/DESIGN.md`](docs/DESIGN.md). Budgets and thresholds
-can be overridden with the `SCOUT_*` environment variables listed in `scout/config.py`.
+| Run | Data retrieved | Brief | Details |
+|---|---|---|---|
+| Clear: *Data Analyst in Bangalore* (command line, no questions) | 2026-12-12 | [Markdown](samples/clear-data-analyst-bangalore/brief.md) · [JSON](samples/clear-data-analyst-bangalore/brief.json) | [notes](samples/clear-data-analyst-bangalore/README.md) |
+| Ambiguous: *Data Engineer in Pune or Bangalore* (web app, one question) | 2026-12-14 | [Markdown](samples/ambiguous-data-engineer-pune/brief.md) · [JSON](samples/ambiguous-data-engineer-pune/brief.json) | [notes](samples/ambiguous-data-engineer-pune/README.md) |
+
+In the second run the agent asked which single market to search and was answered *"Pune"*. It
+analysed 44 relevant postings and read skills from all of them. Only one disclosed a salary, so the
+brief recommends no salary band.
+
+The raw Adzuna evidence behind these briefs is not distributed. Each run's notes record its checksum.
+
+## Project structure
+
+```text
+app.py              Streamlit entry point
+scout/
+  graph.py          StateGraph, routing, start and resume
+  nodes/            One module per workflow node
+  analysis/         Location, dates, relevance, de-duplication, salary, skills, demand, outlook
+  tools/adzuna.py   Cached, budget-limited job search
+  ui/               Web screens, progress, report formatting
+  llm.py            Model selection, retries and fallback
+  state.py          TypedDict graph state and Pydantic models
+  config.py         Budgets and thresholds
+  cli.py            Command-line interface
+samples/            Briefs and notes for the two sample runs
+tests/              Offline test suite
+docs/DESIGN.md      Design and decision record
+```
 
 ## Testing
 
@@ -216,30 +210,56 @@ can be overridden with the `SCOUT_*` environment variables listed in `scout/conf
 .\.venv\Scripts\python.exe -m pytest tests/ -q
 ```
 
-The tests need no keys or network: the model and HTTP layer are faked. They cover both routing
-decisions, pause and resume, role, location and date rules, budgets, concurrency, hostile input,
-missing data, API and model failures, more than 200 postings, and an audit that recomputes the
-figures in both samples from their evidence. The web app is driven headlessly: pause and resume on one thread, shared budgets across
-sessions, no repeated calls on reruns, and report presentation.
+451 tests passed when last run on 2026-12-14 (Windows, Python 3.12). They need no keys or network.
+They cover routing, pause and resume, role, location and date rules, budgets and concurrency, hostile
+input, missing data, provider failures and the web app (driven headlessly). The sample briefs are
+checked for internal consistency. Ten further checks recompute their figures from the raw evidence,
+which is not in the repository, so a fresh clone reports 441 passed and 10 skipped.
 
-## Limitations
+## Engineering decisions
 
-- **Thin data.** Adzuna returns descriptions of about 500 characters and often no salary, so skill
-  counts are lower bounds and salary figures can rest on few postings.
-- **Sample, not census.** A run analyses at most a few pages of results. Match counts are search
-  results, not market size.
-- **No gazetteer.** Location reading is rule-based. It asks when unsure, which can mean an extra
-  question, and it can still misread unusual phrasing. *"Delhi NCR"* matches no postings.
-- **Free-tier rate limits.** Groq allows 8,000 tokens per minute and 200,000 per day for the primary
-  model. Near either limit, skills may be read from only part of the postings, or none (the brief says
-  so). The fallback model often fails to return structured output.
-- **Strict relevance** also drops some near-synonyms (*"Data Operation Analyst"*, *"Data Science
-  Analyst"*). Adjacent levels such as *"Data Analyst Intern"* are kept.
-- **Seniority** is not used to filter; a senior request is answered from all levels, and says so.
-- **Skills** show that a term appears in a posting, not that the employer requires it.
-- **Countries** are confirmed from a short built-in list; an unlisted town means one extra question.
-- **More than 200 postings** is verified with a faked model only; default settings fetch at most 150.
-- **Country-wide searches** have not been tested against the live API.
-- **Data rights** are limited by Adzuna's terms (see above).
-- **A paused run is not saved to disk;** it cannot be resumed after the program exits.
-- The web app keeps a paused run and its report in the browser session; reloading loses them.
+- **Controlled agent orchestration.** The graph decides whether to ask, search or broaden. The model
+  works inside nodes, and tool calling and structured output are never combined in one call.
+- **Python owns the numbers.** The model never computes a statistic or writes a quantitative claim.
+- **The user owns the scope.** Role and location must come from the user's words. The country is
+  never defaulted and the area is never widened.
+- **Honest evidence.** Predicted salaries are excluded, the disclosure rate is shown, confidence drops
+  when one or two employers supply most salaries, and match counts are never presented as market size.
+- **Budgets first.** Adzuna calls are reserved under a file lock before they are made: 3 per web run,
+  8 per CLI run and 20 in total. Responses are cached for 24 hours and each brief shows when its data
+  was retrieved. Tracking parameters carrying the app ID are removed before caching.
+
+The full record is in [docs/DESIGN.md](docs/DESIGN.md).
+
+## Known limitations
+
+- **Thin data.** Adzuna descriptions are about 500 characters and often omit salary, so skill counts
+  are lower bounds and salary figures can rest on very few postings.
+- **A sample, not a census.** A run reads a few pages of results at most.
+- **Rule-based location reading.** It can ask an unnecessary question or misread unusual phrasing
+  (*"Delhi NCR"* matches nothing). Filler in a CLI answer (*"Pune please"*) is read as part of the
+  place; the web app trims the common cases.
+- **Free-tier model limits** can leave skills partly read or unread. The brief says so.
+- **Strict title matching** drops some near-synonyms. Seniority is not used to filter.
+- **In-memory session state.** A paused run or report is lost on reload or restart.
+- **The public quota cap is not durable.** The hosted app has no login, and its Adzuna count and run
+  limit reset when the host restarts. The providers' own account limits are the only hard stop.
+- **Not tested live:** country-wide searches and result sets above 200 postings.
+
+## Future improvements
+
+- A persistent checkpointer and quota counter that survive restarts.
+- A pause for the user to approve the search plan.
+- Parallel batch analysis using LangGraph Send.
+- Long-term memory of earlier research with a LangGraph `Store`.
+- A geographic gazetteer, skill-name normalisation and seniority filtering.
+- Candidate-supply data, so the outlook covers more than demand.
+
+## Data source and attribution
+
+Salary and vacancy data: [The Adzuna API](https://www.adzuna.co.uk/). The app credits it on every
+screen, labels listed postings and links each to its Adzuna page.
+
+Use of the data is governed by the [Adzuna API terms](https://developer.adzuna.com/docs/terms_of_service).
+Attribution does not by itself grant a right to redistribute it, and commercial use needs Adzuna's
+written agreement.
