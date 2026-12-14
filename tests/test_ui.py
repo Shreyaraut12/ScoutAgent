@@ -1,77 +1,99 @@
 """View-model tests: what the UI shows must come from the report itself."""
 
+import copy
+import functools
 import json
 import pathlib
+import tempfile
 
 import pytest
 
+from scout.graph import pending_questions, resume, start
 from scout.state import RoleQuery
 from scout.ui.format import currency, plural, present, skill_name
 from scout.ui.progress import Progress, from_report
 from scout.ui.report import (
-    Report, clarifications, downloads, evidence_links, flags, heading, metrics, skill_bars,
+    clarifications, downloads, evidence_links, flags, heading, live_report, metrics, skill_bars,
     skill_coverage, slug, suggestions, tidy_answer,
 )
 from scout.ui.settings import load_settings
 from scout.ui.theme import esc
+from test_cli import Run
+from test_graph import FakeAdzuna, FakeLLM, raw
 
-SAMPLES = pathlib.Path(__file__).resolve().parents[1] / "samples"
-FOLDERS = {"bangalore": "clear-data-analyst-bangalore", "texas": "ambiguous-engineer-texas"}
+REQUESTS = {"bangalore": "We need to hire a Data Analyst in Bangalore", "texas": "Engineer, Texas"}
+ANSWERS = ["Just engineer, any discipline", "All engineering disciplines, keep it as engineer"]
+
+
+@functools.lru_cache(maxsize=None)
+def _made_up_run(key):
+    """A report from the real graph over made-up postings and a scripted model."""
+    if key == "bangalore":
+        parsed = {"role": "Data Analyst", "location": "Bangalore", "country": "in"}
+        none = {"salary_min": None, "salary_max": None}
+        rows = [raw(i, **none) for i in range(1, 40)]
+        for i, pay in enumerate((900_000, 1_000_000, 1_100_000, 1_200_000, 1_300_000)):
+            rows[i] = raw(i + 1, salary_min=pay, salary_max=pay,
+                          company={"display_name": f"Employer {i}"})
+        pages = {("data analyst", 1): rows}
+    else:
+        parsed = {"role": "Engineer", "location": "Texas", "country": "us"}
+        pages = {("engineer", 1): [raw(i, "Engineer", "Texas") for i in range(1, 5)]}
+    run = Run(pathlib.Path(tempfile.mkdtemp()), FakeLLM([parsed]), FakeAdzuna(pages))
+    graph = run.make_graph()
+    state = start(graph, REQUESTS[key], key)
+    history, answers = [("you", REQUESTS[key])], list(ANSWERS)
+    while questions := pending_questions(state):
+        answer = answers.pop(0)
+        history += [*(("agent", q) for q in questions), ("you", answer)]
+        state = resume(graph, [answer], key)
+    return live_report(state, key, REQUESTS[key], history)
 
 
 def sample(key):
-    """A genuine recorded report, built the way the app builds a live one."""
-    def read(name):
-        return (SAMPLES / FOLDERS[key] / name).read_text(encoding="utf-8")
-
-    request = {"bangalore": "We need to hire a Data Analyst in Bangalore",
-               "texas": "Engineer, Texas"}[key]
-    return Report(brief=json.loads(read("brief.json")),
-                  evidence=json.loads(read("evidence.json")),
-                  markdown=read("brief.md"), request=request, heading=request)
+    return copy.deepcopy(_made_up_run(key))
 
 
 def values(report):
     return {m.label: m.value for m in metrics(report)}
 
 
-@pytest.fixture(params=list(FOLDERS))
-def recorded_report(request):
+@pytest.fixture(params=list(REQUESTS))
+def made_report(request):
     return sample(request.param)
 
 
-def test_metrics_are_read_from_the_recorded_evidence(recorded_report):
-    analysis, shown = recorded_report.evidence["analysis"], values(recorded_report)
+def test_metrics_are_read_from_the_reports_evidence(made_report):
+    analysis, shown = made_report.evidence["analysis"], values(made_report)
     salary = analysis["salary"]
 
     assert shown["Postings analysed"] == str(analysis["unique_postings_analysed"])
     assert shown["Median disclosed salary"] == currency(salary["currency"], salary["median"])
-    assert shown["Hiring outlook"] == recorded_report.brief["hiring_outlook"]["label"]
+    assert shown["Hiring outlook"] == made_report.brief["hiring_outlook"]["label"]
     assert shown["Median posting age"] == f"{analysis['recency_days_median']:g} days"
 
 
-def test_skill_bars_keep_the_reports_counts(recorded_report):
-    analysis = recorded_report.evidence["analysis"]
+def test_skill_bars_keep_the_reports_counts(made_report):
+    analysis = made_report.evidence["analysis"]
 
-    assert [(b.name, b.count) for b in skill_bars(recorded_report)] == [
+    assert [(b.name, b.count) for b in skill_bars(made_report)] == [
         (skill_name(s["name"]), s["count"]) for s in analysis["skills"][:8]]
 
 
-def test_downloads_hold_the_report_unchanged_except_presentation(recorded_report):
-    prefix = slug(recorded_report.heading) + "-"
-    named = {name: data for _, name, data, _ in downloads(recorded_report)}
+def test_downloads_hold_the_report_unchanged_except_presentation(made_report):
+    prefix = slug(made_report.heading) + "-"
+    named = {name: data for _, name, data, _ in downloads(made_report)}
     assert all(name.startswith(prefix) for name in named)
     files = {name[len(prefix):]: data for name, data in named.items()}
 
-    assert json.loads(files["brief.json"]) == recorded_report.brief
-    assert json.loads(files["evidence.json"]) == recorded_report.evidence
+    assert json.loads(files["brief.json"]) == made_report.brief
+    assert json.loads(files["evidence.json"]) == made_report.evidence
     markdown = files["brief.md"].decode()
     assert markdown.startswith("# Talent market brief") and "INR " not in markdown
 
 
 def test_clarifications_are_read_from_the_run_notes():
-    assert [answer for _, answer in clarifications(sample("texas"))] == [
-        "Just engineer, any discipline", "All engineering disciplines, keep it as engineer"]
+    assert [answer for _, answer in clarifications(sample("texas"))] == ANSWERS
     assert clarifications(sample("bangalore")) == []
 
 
@@ -155,7 +177,7 @@ def test_skill_coverage_tells_the_cases_apart(changes, status):
 
 
 def test_skill_coverage_is_a_share_of_relevant_postings():
-    coverage = skill_coverage(sample("texas"))
+    coverage = skill_coverage(report_without(unique_postings_analysed=44, skills_analysed=15))
 
     assert (coverage.processed, coverage.total, coverage.percent) == (15, 44, 34)
 
